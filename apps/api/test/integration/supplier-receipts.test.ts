@@ -1,10 +1,16 @@
 // Hito 8.5 · Terminado cuando: un mensaje del número del proveedor con lo de una orden abierta deja
 // la recepción registrada sola; uno con una diferencia deja un borrador que se confirma; la misma
 // carga por MCP. Claude se simula (solo devuelve la herramienta); la base y el cruce son reales.
+import { createHash, randomBytes } from 'node:crypto';
 import type Anthropic from '@anthropic-ai/sdk';
+import { pino } from 'pino';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
+import { createApp } from '../../src/http/app.js';
+import { createMemoryLimitStore } from '../../src/http/rate-limit.js';
+import { hashPassword } from '../../src/modules/auth/passwords.js';
 import type { LlmClient } from '../../src/modules/bot/bot.js';
 import { createDemoStore, storeMessage, type DemoStore } from '../../src/modules/bot/demo-store.js';
 import type { Actor } from '../../src/modules/inventory/service.js';
@@ -217,5 +223,123 @@ describe('vía WhatsApp', () => {
     });
     expect(result).toMatchObject({ status: 'draft', issues: ['no_open_order'], orderNumber: null });
     expect((await orderDetail(db, actor, orderA)).receipts).toHaveLength(0);
+  });
+});
+
+describe('vía MCP con OAuth', () => {
+  const app = createApp({
+    db,
+    logger: pino({ level: 'silent' }),
+    limitStore: createMemoryLimitStore(),
+  });
+  const redirectUri = 'https://claude.ai/api/mcp/auth_callback';
+
+  async function staff(role: 'owner' | 'viewer') {
+    const email = `${role}-${run}@fasttrack.test`;
+    const user = await owner
+      .insertInto('users')
+      .values({ email, name: role, password_hash: await hashPassword('clave-segura-123') })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await owner
+      .insertInto('memberships')
+      .values({ tenant_id: store.tenantId, user_id: user.id, role })
+      .execute();
+    return email;
+  }
+
+  /** Registro dinámico, authorize con PKCE, login de Fasttrack y canje del código. */
+  async function connect(email: string) {
+    const reg = await request(app)
+      .post('/register')
+      .send({
+        client_name: 'Claude',
+        redirect_uris: [redirectUri],
+        token_endpoint_auth_method: 'none',
+      });
+    expect(reg.status).toBe(201);
+    const clientId = (reg.body as { client_id: string }).client_id;
+    const verifier = randomBytes(32).toString('base64url');
+    const challenge = createHash('sha256').update(verifier).digest('base64url');
+    const page = await request(app).get('/authorize').query({
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      response_type: 'code',
+      code_challenge: challenge,
+      code_challenge_method: 'S256',
+      state: 'xyz',
+    });
+    expect(page.status).toBe(200);
+    const requestId = /name="request" value="([^"]+)"/.exec(page.text)?.[1] ?? '';
+    const login = await request(app)
+      .post('/oauth/login')
+      .type('form')
+      .send({ request: requestId, email, password: 'clave-segura-123' });
+    return { login, clientId, verifier };
+  }
+
+  async function callTool(token: string, name: string, args: object) {
+    const res = await request(app)
+      .post('/mcp')
+      .set('Authorization', `Bearer ${token}`)
+      .set('Accept', 'application/json, text/event-stream')
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } });
+    expect(res.status).toBe(200);
+    const raw = res.text.startsWith('{') ? res.text : (/^data: (.*)$/m.exec(res.text)?.[1] ?? '');
+    const body = JSON.parse(raw) as { result: { content: { text: string }[]; isError?: boolean } };
+    return body.result;
+  }
+
+  it('Claude conectado con el usuario carga la recepción una sola vez', async () => {
+    const { login, clientId, verifier } = await connect(await staff('owner'));
+    expect(login.status).toBe(302);
+    const back = new URL(login.headers.location as string);
+    expect(back.searchParams.get('state')).toBe('xyz');
+    const token = await request(app)
+      .post('/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code: back.searchParams.get('code'),
+        code_verifier: verifier,
+        client_id: clientId,
+        redirect_uri: redirectUri,
+      });
+    expect(token.status).toBe(200);
+    const access = (token.body as { access_token: string }).access_token;
+
+    const orderId = await purchase(supplierB, [['cafe', 12, 4000]]);
+    const args = {
+      proveedor: 'mayorista sur',
+      texto: 'Entregamos 12 café La Virginia',
+      lineas: [{ product: 'Café molido La Virginia 250 g', quantity: 12 }],
+    };
+    const first = await callTool(access, 'registrar_recepcion', args);
+    expect(JSON.parse(first.content[0]?.text ?? '{}')).toMatchObject({
+      estado: 'registered',
+      yaCargado: false,
+    });
+    const again = await callTool(access, 'registrar_recepcion', args);
+    expect(JSON.parse(again.content[0]?.text ?? '{}')).toMatchObject({ yaCargado: true });
+    const detail = await orderDetail(db, actor, orderId);
+    expect(detail.receipts).toHaveLength(1);
+    expect(detail.receipts[0]?.channel).toBe('mcp');
+    // El código no se puede canjear dos veces.
+    const reuse = await request(app)
+      .post('/token')
+      .type('form')
+      .send({
+        grant_type: 'authorization_code',
+        code: back.searchParams.get('code'),
+        code_verifier: verifier,
+        client_id: clientId,
+      });
+    expect(reuse.status).toBe(400);
+  });
+
+  it('un rol sin stock.receive no conecta', async () => {
+    const { login } = await connect(await staff('viewer'));
+    expect(login.status).toBe(401);
+    expect(login.text).toContain('Tu rol no puede cargar recepciones');
   });
 });

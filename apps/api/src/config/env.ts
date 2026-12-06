@@ -5,6 +5,8 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
+  /** Dirección pública de la API: emisor de OAuth y URL del servidor MCP (`<url>/mcp`). */
+  PUBLIC_API_URL: z.url().default('http://localhost:3000'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   // WhatsApp Cloud API: opcionales; sin ellas la API y el worker arrancan sin el canal.

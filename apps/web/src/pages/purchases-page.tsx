@@ -28,6 +28,7 @@ import {
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
+import { SupplierDrafts } from './supplier-drafts.js';
 import { useSuppliers } from '../api/catalog.js';
 import { errorMessage } from '../api/client.js';
 import {
@@ -88,6 +89,7 @@ export function PurchasesPage() {
           )}
         </Flex>
       </Flex>
+      <SupplierDrafts canReceive={canReceive} />
       <Table
         rowKey="id"
         loading={orders.isLoading}

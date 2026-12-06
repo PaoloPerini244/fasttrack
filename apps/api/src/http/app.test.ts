@@ -128,3 +128,29 @@ describe('errorHandler', () => {
     expect(res.body).toEqual({ error: { code: 'internal_error', message: 'Error interno' } });
   });
 });
+
+describe('MCP con OAuth', () => {
+  const app = () => createApp({ db: fakeDb(true), logger, limitStore: createMemoryLimitStore() });
+
+  it('publica los metadatos de OAuth con PKCE y registro dinámico', async () => {
+    const res = await request(app()).get('/.well-known/oauth-authorization-server');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      issuer: 'http://localhost:3000/',
+      authorization_endpoint: 'http://localhost:3000/authorize',
+      token_endpoint: 'http://localhost:3000/token',
+      registration_endpoint: 'http://localhost:3000/register',
+      code_challenge_methods_supported: ['S256'],
+    });
+    const resource = await request(app()).get('/.well-known/oauth-protected-resource/mcp');
+    expect(resource.body).toMatchObject({ resource: 'http://localhost:3000/mcp' });
+  });
+
+  it('/mcp sin token responde 401 y dice dónde autorizarse', async () => {
+    const res = await request(app())
+      .post('/mcp')
+      .send({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
+    expect(res.status).toBe(401);
+    expect(res.headers['www-authenticate']).toContain('oauth-protected-resource/mcp');
+  });
+});

@@ -5,11 +5,13 @@ import {
   purchaseOrderSchema,
   purchaseOrderSummarySchema,
   receiptResultSchema,
+  supplierReceiptSchema,
   stockSettingsSchema,
   type CountEntryInput,
   type CountInput,
   type PurchaseOrderInput,
   type PurchaseStatus,
+  type ConfirmDraftData,
   type ReceiptInput,
   type StockSettings,
 } from '@fasttrack/shared';
@@ -155,5 +157,27 @@ export function useSaveStockSettings() {
     mutationFn: (input: StockSettings) =>
       apiRequest('/stock/settings', { method: 'PUT', body: input, schema: stockSettingsSchema }),
     onSuccess: (data) => queryClient.setQueryData(['stock', 'settings'], data),
+  });
+}
+
+// Recepciones que llegaron por mensaje del proveedor (WhatsApp o Claude por MCP).
+export const useSupplierDrafts = () =>
+  useQuery({
+    queryKey: [...purchasesKey, 'supplier-drafts'],
+    queryFn: () =>
+      apiRequest('/purchases/supplier-receipts?status=draft', {
+        schema: z.array(supplierReceiptSchema),
+      }),
+  });
+
+export function useResolveDraft() {
+  const invalidate = useInvalidate(purchasesKey);
+  return useMutation({
+    mutationFn: ({ id, confirm }: { id: string; confirm?: ConfirmDraftData }) =>
+      apiRequest(`/purchases/supplier-receipts/${id}/${confirm ? 'confirm' : 'discard'}`, {
+        method: 'POST',
+        ...(confirm ? { body: confirm } : {}),
+      }),
+    onSuccess: invalidate,
   });
 }

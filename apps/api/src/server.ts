@@ -31,6 +31,7 @@ const server = createApp({
   db,
   logger,
   secureCookies: config.NODE_ENV === 'production',
+  publicUrl: config.PUBLIC_API_URL,
   ...(whatsapp ? { whatsapp } : {}),
 }).listen(config.PORT, () => {
   logger.info(`API escuchando en http://localhost:${config.PORT}`);

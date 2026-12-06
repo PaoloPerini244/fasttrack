@@ -626,4 +626,55 @@ export interface Database {
   stock_reservations: StockReservationsTable;
   llm_usage: LlmUsageTable;
   supplier_receipts: SupplierReceiptsTable;
+  oauth_clients: OAuthClientsTable;
+  oauth_requests: OAuthRequestsTable;
+  oauth_codes: OAuthCodesTable;
+  oauth_tokens: OAuthTokensTable;
+}
+
+// ── Servidor MCP con OAuth (0010) ──
+
+export interface OAuthClientsTable {
+  client_id: string;
+  info: ColumnType<Record<string, unknown>, string, never>;
+  created_at: CreatedAt;
+}
+
+type TextArray = ColumnType<string[], string[] | undefined, string[]>;
+
+export interface OAuthRequestsTable {
+  id: string;
+  client_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  state: string | null;
+  scopes: TextArray;
+  resource: string | null;
+  expires_at: Date;
+}
+
+export interface OAuthCodesTable {
+  code_hash: string;
+  client_id: string;
+  user_id: string;
+  tenant_id: string;
+  redirect_uri: string;
+  code_challenge: string;
+  scopes: TextArray;
+  resource: string | null;
+  expires_at: Date;
+  used_at: Date | null;
+}
+
+export interface OAuthTokensTable {
+  token_hash: string;
+  kind: 'access' | 'refresh';
+  client_id: string;
+  user_id: string;
+  tenant_id: string;
+  scopes: TextArray;
+  resource: string | null;
+  expires_at: Date;
+  revoked_at: Date | null;
+  created_at: CreatedAt;
 }

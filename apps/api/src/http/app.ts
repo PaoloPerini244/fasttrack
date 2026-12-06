@@ -9,6 +9,7 @@ import { branchRoutes } from '../modules/branches/routes.js';
 import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
 import { countRoutes } from '../modules/counts/routes.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
+import { mcpRoutes } from '../modules/mcp/server.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
@@ -22,6 +23,8 @@ import { createPgLimitStore, type LimitStore } from './rate-limit.js';
 
 export interface AppDeps {
   db: Db;
+  /** Dirección pública de la API (emisor de OAuth del MCP). */
+  publicUrl?: string;
   logger: Logger;
   /** Dónde se cuentan los intentos (Postgres por defecto; en memoria en los tests unitarios). */
   limitStore?: LimitStore;
@@ -42,6 +45,7 @@ export function createApp({
   secureCookies = false,
   whatsapp,
   whatsappIngest,
+  publicUrl = 'http://localhost:3000',
 }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -58,6 +62,9 @@ export function createApp({
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === HEALTH_PATH } }));
   // Webhook de Meta: antes del parser JSON (la firma va sobre el cuerpo crudo) y sin sesión.
   app.use(WHATSAPP_WEBHOOK_PATH, whatsappWebhookRoutes(db, whatsapp, whatsappIngest));
+  // MCP con OAuth: los endpoints de OAuth reciben formularios (estándar) y el login es una página
+  // propia; van antes de la regla de «solo JSON» del panel y no usan su cookie.
+  app.use(mcpRoutes(db, publicUrl));
   // CSRF: además de la cookie SameSite=Strict, todo cambio viaja como JSON (un formulario de otro
   // sitio no puede mandar ese Content-Type sin un preflight que la API no habilita).
   app.use((req, _res, next) => {
