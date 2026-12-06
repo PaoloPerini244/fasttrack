@@ -10,6 +10,8 @@ export const ERROR_CODES = [
   'conflict',
   'rate_limited',
   'insufficient_stock',
+  /** Un ajuste o una aprobación pasa el umbral del encargado: lo hace el dueño. */
+  'over_threshold',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

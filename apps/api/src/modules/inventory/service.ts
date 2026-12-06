@@ -21,7 +21,7 @@ import { AppError } from '../../http/errors.js';
 // bloquean los saldos (select … for update, siempre en el mismo orden para no trabarse), se
 // escriben los movimientos del libro y se actualizan los saldos con el costo promedio ponderado.
 
-type Trx = Kysely<Database>;
+export type Trx = Kysely<Database>;
 
 export interface Actor {
   tenantId: string;
@@ -475,8 +475,23 @@ async function runOperation(
   }
 }
 
+export interface MovementOptions {
+  /**
+   * Trabajo extra en la misma transacción, después de mover el stock (la recepción de una orden,
+   * el cierre de un conteo): si falla, no queda nada. No corre si la clave ya se había usado.
+   */
+  within?: (trx: Trx, operationId: string) => Promise<void>;
+  /** Tope de lo movido, valorizado al costo de cada movimiento (el umbral del encargado). */
+  maxValue?: number;
+}
+
 /** Ingresos, egresos, mermas, vencimientos y ajustes de una ubicación. */
-export async function recordMovement(db: Db, actor: Actor, input: MovementData) {
+export async function recordMovement(
+  db: Db,
+  actor: Actor,
+  input: MovementData,
+  options: MovementOptions = {},
+) {
   const { idempotencyKey, ...payload } = input;
   const spec: OperationSpec = {
     key: idempotencyKey,
@@ -518,6 +533,22 @@ export async function recordMovement(db: Db, actor: Actor, input: MovementData) 
         : await outboundSteps(trx, actor, product, base, Math.abs(quantityMilli), line.lotId);
       for (const step of steps) await applyStep(trx, actor, operationId, product, step);
     }
+    if (options.maxValue !== undefined) {
+      const { value } = await trx
+        .selectFrom('stock_movements')
+        .select(sql<string>`coalesce(sum(abs(quantity * unit_cost)), 0)`.as('value'))
+        .where('tenant_id', '=', actor.tenantId)
+        .where('operation_id', '=', operationId)
+        .executeTakeFirstOrThrow();
+      if (Number(value) > options.maxValue) {
+        throw new AppError(
+          403,
+          'over_threshold',
+          `El ajuste vale ${Number(value).toFixed(2)} y pasa tu umbral (${options.maxValue.toFixed(2)}): lo aprueba el dueño`,
+        );
+      }
+    }
+    await options.within?.(trx, operationId);
   });
 }
 

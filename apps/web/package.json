@@ -15,6 +15,7 @@
     "@ant-design/icons": "^6.3.4",
     "@fasttrack/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.5",
+    "@zxing/browser": "^0.2.1",
     "antd": "^6.7.2",
     "dayjs": "^1.11.23",
     "react": "^19.3.1",

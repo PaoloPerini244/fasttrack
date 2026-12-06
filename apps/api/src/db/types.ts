@@ -9,6 +9,9 @@ export interface TenantsTable {
   name: string;
   slug: string;
   whatsapp_phone_number_id: string | null;
+  count_recount_quantity: NumericDefault;
+  count_recount_value: NumericDefault;
+  manager_adjust_limit: NumericDefault;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }
@@ -292,6 +295,91 @@ export interface StockMovementsTable {
   created_at: CreatedAt;
 }
 
+export type PurchaseStatus = 'open' | 'partial' | 'received' | 'closed' | 'cancelled';
+
+export interface PurchaseOrdersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  number: ColumnType<string, never, never>;
+  supplier_id: string;
+  branch_id: string;
+  location_id: string;
+  status: ColumnType<PurchaseStatus, PurchaseStatus | undefined, PurchaseStatus>;
+  notes: string | null;
+  created_by: string | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export interface PurchaseOrderLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  product_id: string;
+  quantity: Numeric;
+  unit_cost: Numeric;
+  received_quantity: NumericDefault;
+  damaged_quantity: NumericDefault;
+}
+
+export interface ReceiptsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  operation_id: string;
+  notes: string | null;
+  user_id: string | null;
+  created_at: CreatedAt;
+}
+
+export interface ReceiptLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  receipt_id: string;
+  order_line_id: string | null;
+  product_id: string;
+  quantity: Numeric;
+  damaged: NumericDefault;
+  unit_cost: Numeric;
+  lot_code: string | null;
+  expires_on: string | null;
+}
+
+export type CountStatus = 'counting' | 'recount' | 'review' | 'approved' | 'cancelled';
+
+export interface InventoryCountsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  number: ColumnType<string, never, never>;
+  branch_id: string;
+  location_id: string;
+  scope: 'cycle' | 'full';
+  category_id: string | null;
+  status: ColumnType<CountStatus, CountStatus | undefined, CountStatus>;
+  snapshot_seq: ColumnType<string, string | number, string | number>;
+  notes: string | null;
+  created_by: string | null;
+  created_at: CreatedAt;
+  submitted_at: Date | null;
+  approved_by: string | null;
+  approved_at: Date | null;
+  operation_id: string | null;
+}
+
+export interface InventoryCountLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  count_id: string;
+  product_id: string;
+  expected: Numeric;
+  unit_cost: Numeric;
+  counted: Numeric | null;
+  counted_at: Date | null;
+  recount: Numeric | null;
+  recounted_at: Date | null;
+  needs_recount: Generated<boolean>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   branches: BranchesTable;
@@ -317,4 +405,10 @@ export interface Database {
   transfer_lines: TransferLinesTable;
   stock_balances: StockBalancesTable;
   stock_movements: StockMovementsTable;
+  purchase_orders: PurchaseOrdersTable;
+  purchase_order_lines: PurchaseOrderLinesTable;
+  receipts: ReceiptsTable;
+  receipt_lines: ReceiptLinesTable;
+  inventory_counts: InventoryCountsTable;
+  inventory_count_lines: InventoryCountLinesTable;
 }

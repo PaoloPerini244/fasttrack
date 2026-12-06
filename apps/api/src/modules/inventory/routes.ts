@@ -5,6 +5,7 @@ import {
   movementInputSchema,
   productBranchSettingsInputSchema,
   reverseInputSchema,
+  stockSettingsSchema,
   transferInputSchema,
   transferReceiveSchema,
   type OperationResult,
@@ -14,8 +15,16 @@ import { sql } from 'kysely';
 import { z } from 'zod';
 import type { Db } from '../../db/index.js';
 import { AppError } from '../../http/errors.js';
-import { assertBranchAccess, authOf, requireAuth, requirePermission } from '../auth/middleware.js';
+import { audit } from '../audit.js';
+import {
+  assertBranchAccess,
+  authOf,
+  clientIp,
+  requireAuth,
+  requirePermission,
+} from '../auth/middleware.js';
 import { idParam } from '../params.js';
+import { adjustLimitOf, stockSettings } from './settings.js';
 import { kardex, listBalances, listTransfers, productSettings } from './queries.js';
 import {
   receiveTransfer,
@@ -25,7 +34,7 @@ import {
   type Actor,
 } from './service.js';
 
-const actorOf = (res: Response): Actor => {
+export const actorOf = (res: Response): Actor => {
   const auth = authOf(res);
   return { tenantId: auth.tenantId, userId: auth.userId, branchId: auth.branchId };
 };
@@ -78,7 +87,44 @@ export function inventoryRoutes(db: Db): Router {
     if (!authOf(res).permissions.includes(MOVEMENT_PERMISSION[input.type])) {
       throw new AppError(403, 'forbidden', 'Tu rol no permite esta acción');
     }
-    sendResult(res, await recordMovement(db, actorOf(res), input));
+    // El encargado ajusta hasta su umbral; más arriba, el dueño.
+    const maxValue =
+      input.type === 'ADJUSTMENT' ? await adjustLimitOf(db, authOf(res)) : undefined;
+    sendResult(
+      res,
+      await recordMovement(db, actorOf(res), input, maxValue === undefined ? {} : { maxValue }),
+    );
+  });
+
+  router.get('/settings', read, async (_req, res) => {
+    res.json(await stockSettings(db, authOf(res).tenantId));
+  });
+
+  router.put('/settings', async (req, res) => {
+    const auth = authOf(res);
+    if (auth.role !== 'owner') {
+      throw new AppError(403, 'forbidden', 'Los umbrales los cambia el dueño');
+    }
+    const input = stockSettingsSchema.parse(req.body);
+    await db
+      .updateTable('tenants')
+      .set({
+        count_recount_quantity: input.recountQuantity,
+        count_recount_value: input.recountValue,
+        manager_adjust_limit: input.managerAdjustLimit,
+        updated_at: new Date(),
+      })
+      .where('id', '=', auth.tenantId)
+      .execute();
+    await audit(db, {
+      tenantId: auth.tenantId,
+      actorUserId: auth.userId,
+      action: 'stock.settings',
+      entity: 'stock',
+      data: input,
+      ip: clientIp(req),
+    });
+    res.json(await stockSettings(db, auth.tenantId));
   });
 
   router.get('/transfers', read, async (req, res) => {

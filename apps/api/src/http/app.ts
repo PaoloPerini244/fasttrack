@@ -7,7 +7,9 @@ import { pingDb, type Db } from '../db/index.js';
 import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
 import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
+import { countRoutes } from '../modules/counts/routes.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
+import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
 import { createPgLimitStore, type LimitStore } from './rate-limit.js';
@@ -60,6 +62,8 @@ export function createApp({ db, logger, limitStore, secureCookies = false }: App
   app.use('/v1', branchRoutes(db));
   app.use('/v1/catalog', catalogRoutes(db));
   app.use('/v1/stock', inventoryRoutes(db));
+  app.use('/v1/purchases', purchaseRoutes(db));
+  app.use('/v1/counts', countRoutes(db));
 
   app.use(notFound);
   app.use(errorHandler);
