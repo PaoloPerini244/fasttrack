@@ -296,9 +296,12 @@ export type ProductDetail = z.infer<typeof productDetailSchema>;
 /** Resultado de leer un código en el mostrador o el depósito. */
 export const lookupSchema = z.object({
   product: productSchema,
-  matchedBy: z.enum(['barcode', 'scale', 'sku', 'plu']),
+  matchedBy: z.enum(['gs1', 'barcode', 'scale', 'sku', 'plu']),
   /** Unidades base que representa el código: el factor de la presentación o los kilos de la etiqueta. */
   quantity: z.number(),
+  /** Del GS1-128: (10) lote y (17) vencimiento. */
+  lotCode: z.string().nullable().default(null),
+  expiresOn: z.string().nullable().default(null),
 });
 export type Lookup = z.infer<typeof lookupSchema>;
 

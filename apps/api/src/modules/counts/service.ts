@@ -200,12 +200,10 @@ function lineDiffs(db: Trx | Db, tenantId: string, countId: string) {
     .where('l.count_id', '=', countId)
     .execute()
     .then((rows) =>
-      rows.map(
-        (r): LineDiff => ({
-          ...r,
-          difference: fromMilli(toMilli(r.final) - toMilli(r.expected)),
-        }),
-      ),
+      rows.map((r): LineDiff => ({
+        ...r,
+        difference: fromMilli(toMilli(r.final) - toMilli(r.expected)),
+      })),
     );
 }
 
@@ -430,7 +428,11 @@ export async function countDetail(
 ): Promise<Count> {
   const count = await summaries(db, actor)
     .leftJoin('users as a', 'a.id', 'c.approved_by')
-    .select(['c.approved_at as approvedAt', 'a.name as approvedBy', 'c.operation_id as operationId'])
+    .select([
+      'c.approved_at as approvedAt',
+      'a.name as approvedBy',
+      'c.operation_id as operationId',
+    ])
     .where('c.id', '=', id)
     .executeTakeFirst();
   if (!count) throw notFound();

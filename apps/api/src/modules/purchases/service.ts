@@ -36,11 +36,7 @@ export async function destination(db: Db, actor: Actor, locationId: string) {
   return row;
 }
 
-export async function createOrder(
-  db: Db,
-  actor: Actor,
-  data: PurchaseOrderData,
-): Promise<string> {
+export async function createOrder(db: Db, actor: Actor, data: PurchaseOrderData): Promise<string> {
   const location = await destination(db, actor, data.locationId);
   const supplier = await db
     .selectFrom('suppliers')
@@ -48,7 +44,8 @@ export async function createOrder(
     .where('tenant_id', '=', actor.tenantId)
     .where('id', '=', data.supplierId)
     .executeTakeFirst();
-  if (!supplier?.is_active) throw new AppError(422, 'validation_error', 'Elegí un proveedor activo');
+  if (!supplier?.is_active)
+    throw new AppError(422, 'validation_error', 'Elegí un proveedor activo');
   const products = await db
     .selectFrom('products')
     .select(['id', 'name', 'unit', 'is_active'])
@@ -197,9 +194,7 @@ export async function orderDetail(db: Db, actor: Actor, id: string): Promise<Pur
     lines,
     receipts: receipts.map((r) => ({
       ...r,
-      lines: receiptLines
-        .filter((l) => l.receiptId === r.id)
-        .map(({ receiptId: _, ...l }) => l),
+      lines: receiptLines.filter((l) => l.receiptId === r.id).map(({ receiptId: _, ...l }) => l),
     })),
   };
 }
@@ -326,7 +321,9 @@ export async function receiveOrder(
         }
         const { pending } = await trx
           .selectFrom('purchase_order_lines')
-          .select(sql<number>`count(*) filter (where received_quantity < quantity)::int`.as('pending'))
+          .select(
+            sql<number>`count(*) filter (where received_quantity < quantity)::int`.as('pending'),
+          )
           .where('order_id', '=', orderId)
           .executeTakeFirstOrThrow();
         await trx

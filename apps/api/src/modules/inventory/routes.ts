@@ -88,8 +88,7 @@ export function inventoryRoutes(db: Db): Router {
       throw new AppError(403, 'forbidden', 'Tu rol no permite esta acción');
     }
     // El encargado ajusta hasta su umbral; más arriba, el dueño.
-    const maxValue =
-      input.type === 'ADJUSTMENT' ? await adjustLimitOf(db, authOf(res)) : undefined;
+    const maxValue = input.type === 'ADJUSTMENT' ? await adjustLimitOf(db, authOf(res)) : undefined;
     sendResult(
       res,
       await recordMovement(db, actorOf(res), input, maxValue === undefined ? {} : { maxValue }),

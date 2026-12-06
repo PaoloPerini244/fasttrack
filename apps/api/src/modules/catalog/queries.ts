@@ -1,4 +1,7 @@
 import {
+  gtinCandidates,
+  normalizeScan,
+  parseGs1,
   parseScaleBarcode,
   type Lookup,
   type Product,
@@ -201,22 +204,41 @@ export async function productDetail(
   return { ...product, barcodeList, synonyms, prices, suppliers };
 }
 
-/** Lo que se lee con el escáner: código de barras, SKU, etiqueta de balanza o PLU, en ese orden. */
-export async function lookupCode(db: Db, tenantId: string, code: string): Promise<Lookup | null> {
-  const barcode = await db
+/**
+ * Lo que se lee con el escáner: GS1-128 (con lote y vencimiento), código de barras, SKU, etiqueta
+ * de balanza o PLU, en ese orden.
+ */
+export async function lookupCode(db: Db, tenantId: string, raw: string): Promise<Lookup | null> {
+  const code = normalizeScan(raw);
+  const gs1 = parseGs1(code);
+  const candidates = gs1 ? gtinCandidates(gs1.gtin) : [code];
+  const barcodes = await db
     .selectFrom('product_barcodes')
-    .select(['product_id', sql<number>`factor::float8`.as('factor')])
+    .select(['code', 'product_id', sql<number>`factor::float8`.as('factor')])
     .where('tenant_id', '=', tenantId)
-    .where('code', '=', code)
-    .executeTakeFirst();
+    .where('code', 'in', candidates)
+    .execute();
+  const barcode = candidates
+    .map((c) => barcodes.find((b) => b.code === c))
+    .find((b) => b !== undefined);
   if (barcode) {
     const product = await findProduct(db, tenantId, barcode.product_id);
-    if (product) return { product, matchedBy: 'barcode', quantity: barcode.factor };
+    if (product) {
+      return {
+        product,
+        matchedBy: gs1 ? 'gs1' : 'barcode',
+        quantity: barcode.factor,
+        lotCode: gs1?.lotCode ?? null,
+        expiresOn: gs1?.expiresOn ?? null,
+      };
+    }
   }
+  if (gs1) return null;
   const bySku = await selectProducts(db, tenantId)
     .where('p.sku', '=', code.toUpperCase())
     .executeTakeFirst();
-  if (bySku) return { product: bySku, matchedBy: 'sku', quantity: 1 };
+  if (bySku)
+    return { product: bySku, matchedBy: 'sku', quantity: 1, lotCode: null, expiresOn: null };
 
   const scale = parseScaleBarcode(code);
   const plu = scale?.plu ?? (/^\d{1,5}$/.test(code) ? String(Number(code)) : null);
@@ -224,6 +246,6 @@ export async function lookupCode(db: Db, tenantId: string, code: string): Promis
   const byPlu = await selectProducts(db, tenantId).where('p.plu', '=', plu).executeTakeFirst();
   if (!byPlu) return null;
   return scale
-    ? { product: byPlu, matchedBy: 'scale', quantity: scale.kg }
-    : { product: byPlu, matchedBy: 'plu', quantity: 1 };
+    ? { product: byPlu, matchedBy: 'scale', quantity: scale.kg, lotCode: null, expiresOn: null }
+    : { product: byPlu, matchedBy: 'plu', quantity: 1, lotCode: null, expiresOn: null };
 }

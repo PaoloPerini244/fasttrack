@@ -131,5 +131,8 @@ export function gtinCandidates(gtin: string): string[] {
 
 /** Lo que tipea un lector USB: sin espacios ni saltos, y con el GS que algunos mandan como `^]`. */
 export function normalizeScan(raw: string): string {
-  return raw.replace(/\^\]/g, GS).replace(/[\r\n\t]/g, '').trim();
+  return raw
+    .replace(/\^\]/g, GS)
+    .replace(/[\r\n\t]/g, '')
+    .trim();
 }

@@ -317,10 +317,10 @@ export function catalogRoutes(db: Db): Router {
 
   router.get('/lookup', read, async (req, res) => {
     const auth = authOf(res);
-    const code = z.string().trim().min(1).max(40).parse(req.query.code);
+    const code = z.string().min(1).max(120).parse(req.query.code);
     const found = await lookupCode(db, auth.tenantId, code);
     if (!found)
-      throw new AppError(404, 'not_found', `No hay ningún producto con el código ${code}`);
+      throw new AppError(404, 'not_found', `No hay ningún producto con el código ${code.trim()}`);
     res.json(found);
   });
 

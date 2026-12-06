@@ -1,4 +1,8 @@
-import { purchaseOrderInputSchema, purchaseQuerySchema, receiptInputSchema } from '@fasttrack/shared';
+import {
+  purchaseOrderInputSchema,
+  purchaseQuerySchema,
+  receiptInputSchema,
+} from '@fasttrack/shared';
 import { Router } from 'express';
 import type { Db } from '../../db/index.js';
 import { requireAuth, requirePermission } from '../auth/middleware.js';

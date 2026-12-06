@@ -92,12 +92,10 @@ export async function up(db: Kysely<unknown>): Promise<void> {
     .addColumn('user_id', 'uuid', (c) => c.references('users.id'))
     .addColumn('created_at', 'timestamptz', (c) => c.notNull().defaultTo(sql`now()`))
     .addUniqueConstraint('receipts_tenant_id_id_key', ['tenant_id', 'id'])
-    .addForeignKeyConstraint(
-      'receipts_order_fkey',
-      ['tenant_id', 'order_id'],
-      'purchase_orders',
-      ['tenant_id', 'id'],
-    )
+    .addForeignKeyConstraint('receipts_order_fkey', ['tenant_id', 'order_id'], 'purchase_orders', [
+      'tenant_id',
+      'id',
+    ])
     .addForeignKeyConstraint(
       'receipts_operation_fkey',
       ['tenant_id', 'operation_id'],
