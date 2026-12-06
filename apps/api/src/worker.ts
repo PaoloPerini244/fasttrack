@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { loadDotenv, parseConfig, senderConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createLogger } from './logger.js';
+import { createBotResponder } from './modules/bot/responder.js';
 import { startOrderJobs } from './modules/orders/worker.js';
 import { startJobs } from './modules/reports/worker.js';
 import { createWhatsAppClient } from './modules/whatsapp/client.js';
@@ -33,7 +34,11 @@ if (sender) {
     logger,
     client: createWhatsAppClient(sender),
     caps: { perCustomer: config.WA_CAP_PER_CUSTOMER, total: config.WA_CAP_TOTAL },
+    ...(config.ANTHROPIC_API_KEY
+      ? { responder: createBotResponder(db, config.ANTHROPIC_API_KEY, config.BOT_MODEL) }
+      : {}),
   });
+  if (!config.ANTHROPIC_API_KEY) logger.warn('Sin ANTHROPIC_API_KEY: el bot contesta con eco');
 } else {
   logger.warn('WhatsApp sin configurar: los mensajes quedan en la cola hasta cargar WA_*');
 }

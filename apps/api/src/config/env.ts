@@ -18,6 +18,9 @@ const envSchema = z.object({
     .default('v27.0'),
   WA_CAP_PER_CUSTOMER: z.coerce.number().int().positive().default(15),
   WA_CAP_TOTAL: z.coerce.number().int().positive().default(30),
+  // Bot con Claude: sin clave, el canal contesta con el eco del Hito 7.
+  ANTHROPIC_API_KEY: z.string().min(1).optional(),
+  BOT_MODEL: z.string().min(1).default('claude-haiku-4-5'),
 });
 
 const ownerSchema = z.object({

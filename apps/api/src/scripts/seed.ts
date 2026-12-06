@@ -77,6 +77,37 @@ try {
       ])
       .onConflict((oc) => oc.constraint('locations_tenant_branch_code_key').doNothing())
       .execute();
+    // Zonas de envío de la demo (el bot reconoce el barrio en la dirección).
+    await trx
+      .insertInto('delivery_zones')
+      .values([
+        {
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          name: 'Centro',
+          keywords: ['microcentro', 'san nicolas', 'monserrat', 'retiro'],
+          fee: 1500,
+          min_order: 5000,
+        },
+        {
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          name: 'Palermo',
+          keywords: ['palermo soho', 'palermo hollywood', 'villa crespo', 'colegiales'],
+          fee: 2500,
+          min_order: 8000,
+        },
+        {
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          name: 'Caballito',
+          keywords: ['almagro', 'boedo', 'flores'],
+          fee: 2500,
+          min_order: 8000,
+        },
+      ])
+      .onConflict((oc) => oc.constraint('delivery_zones_tenant_name_key').doNothing())
+      .execute();
 
     const existing = await trx
       .selectFrom('users')

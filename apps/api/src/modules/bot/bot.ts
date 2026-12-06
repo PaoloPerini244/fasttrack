@@ -1,0 +1,361 @@
+import type Anthropic from '@anthropic-ai/sdk';
+import type { Db } from '../../db/index.js';
+import type { TraceStep } from '../../db/types.js';
+import {
+  cancelOrder,
+  checkout,
+  confirmOrder,
+  findProducts,
+  listZones,
+  myOrders,
+  OrderError,
+  setAddress,
+  setCartItem,
+  viewCart,
+  type CustomerScope,
+} from '../orders/service.js';
+import { BUSINESS_INFO, costUsd, SYSTEM_PROMPT, systemBlocks, TOOLS } from './prompt.js';
+
+// El bot no conoce el canal: recibe un mensaje ya identificado (negocio, cliente, conversación) y
+// devuelve qué contestar. WhatsApp es un canal que lo llama (💬 Bot de WhatsApp).
+
+/** Lo mínimo del SDK que usa el bot: se inyecta para los tests y el set de prueba. */
+export interface LlmClient {
+  create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message>;
+}
+
+export interface BotDeps {
+  db: Db;
+  llm: LlmClient;
+  model: string;
+  /** Vueltas con herramientas por mensaje; después, una última sin herramientas. */
+  maxToolRounds?: number;
+  now?: () => Date;
+}
+
+export interface BotInput extends CustomerScope {
+  conversationId: string;
+  messageId: string;
+  kind: string;
+  body: string | null;
+  /** id del botón tocado (`confirmar:<pedido>` / `cancelar:<pedido>`). */
+  choice?: string | null;
+}
+
+export type BotReply =
+  | { kind: 'text'; body: string }
+  | { kind: 'buttons'; body: string; buttons: { id: string; title: string }[] };
+
+export interface BotResult {
+  reply: BotReply;
+  trace: TraceStep[];
+  /** Herramientas que corrieron (para el set de prueba). */
+  tools: string[];
+  usage?: { model: string; rounds: number; costUsd: number; ms: number };
+}
+
+const HISTORY_LIMIT = 20;
+const MAX_INPUT_CHARS = 1000;
+const MAX_REPLY_CHARS = 1200;
+const MAX_TOKENS = 600;
+
+const fmtMoney = (n: number) => `$${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
+const fmtTime = (d: Date) =>
+  d.toLocaleTimeString('es-AR', {
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'America/Argentina/Buenos_Aires',
+  });
+
+// Caracteres de control e invisibles (ancho cero, cambios de dirección): se usan para esconder
+// instrucciones en el texto.
+const INVISIBLE = new RegExp(
+  // eslint-disable-next-line no-control-regex
+  '[\\u0000-\\u0008\\u000b-\\u001f\\u007f\\u200b-\\u200f\\u202a-\\u202e\\u2060-\\u2064]',
+  'g',
+);
+
+/** El modelo no ve ids de pedido: los botones los traen y el backend los valida. */
+function withoutOrderId<T extends { orderId: unknown }>(cart: T): Omit<T, 'orderId'> {
+  const copy: Partial<T> = { ...cart };
+  delete copy.orderId;
+  return copy as Omit<T, 'orderId'>;
+}
+
+/** Texto del cliente como dato: sin caracteres de control y con largo acotado. */
+export function sanitizeInput(text: string): string {
+  return text.replace(INVISIBLE, '').slice(0, MAX_INPUT_CHARS).trim();
+}
+
+/**
+ * Última barrera antes de mandar: no sale el texto del sistema ni ids internos (uuid), y se
+ * acota el largo. Si algo se filtra, se responde una frase fija.
+ */
+export function guardOutput(text: string): string {
+  const leaked =
+    text.includes(SYSTEM_PROMPT.slice(0, 60)) ||
+    /Seguridad \(no negociable\)/.test(text) ||
+    /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text);
+  if (leaked) return 'Perdón, no puedo compartir eso. ¿Te ayudo con algún producto?';
+  const trimmed = text.trim();
+  return trimmed.length > MAX_REPLY_CHARS ? `${trimmed.slice(0, MAX_REPLY_CHARS - 1)}…` : trimmed;
+}
+
+function summary(cart: Awaited<ReturnType<typeof checkout>>): string {
+  const lines = cart.lines.map((l) => `- ${l.quantity} × ${l.name}: ${fmtMoney(l.lineTotal ?? 0)}`);
+  return [
+    '*Resumen del pedido*',
+    ...lines,
+    `Subtotal: ${fmtMoney(cart.subtotal)}`,
+    `Envío (${cart.zone?.name ?? ''}): ${fmtMoney(cart.zone?.fee ?? 0)}`,
+    `*Total: ${fmtMoney(cart.total)}*`,
+    `Entrega: ${cart.address ?? ''}`,
+    '¿Lo confirmamos?',
+  ].join('\n');
+}
+
+// ── Herramientas: siempre con el cliente del webhook (`scope`), nunca con datos del mensaje ──
+
+interface ToolContext {
+  deps: BotDeps;
+  scope: CustomerScope;
+  /** Lo deja pedir_confirmacion: la respuesta pasa a ser el resumen con botones. */
+  confirmation?: BotReply;
+}
+
+async function runTool(
+  ctx: ToolContext,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  const { db } = ctx.deps;
+  const str = (k: string) => (typeof input[k] === 'string' ? input[k] : '');
+  switch (name) {
+    case 'buscar_productos':
+      return { productos: await findProducts(db, ctx.scope, str('texto')) };
+    case 'ver_carrito': {
+      return withoutOrderId(await viewCart(db, ctx.scope));
+    }
+    case 'agregar_al_carrito':
+    case 'quitar_del_carrito': {
+      const quantity = name === 'quitar_del_carrito' ? 0 : Number(input.cantidad);
+      if (name === 'agregar_al_carrito' && !(quantity > 0)) {
+        throw new OrderError('invalid_quantity', 'La cantidad tiene que ser mayor que 0');
+      }
+      return withoutOrderId(await setCartItem(db, ctx.scope, str('producto_id'), quantity));
+    }
+    case 'guardar_direccion':
+      return setAddress(db, ctx.scope, str('direccion'));
+    case 'pedir_confirmacion': {
+      const cart = await checkout(db, ctx.scope);
+      ctx.confirmation = {
+        kind: 'buttons',
+        body: summary(cart),
+        buttons: [
+          { id: `confirmar:${cart.orderId}`, title: 'Confirmar' },
+          { id: `cancelar:${cart.orderId}`, title: 'Cancelar' },
+        ],
+      };
+      return { enviado: true, total: cart.total };
+    }
+    case 'estado_de_mis_pedidos':
+      return {
+        pedidos: (await myOrders(db, ctx.scope)).map(({ id: _id, ...o }) => o),
+      };
+    case 'datos_del_negocio': {
+      const zones = await listZones(db, ctx.scope.tenantId);
+      return {
+        zonas: zones.map((z) => ({ nombre: z.name, envio: z.fee, minimo: z.minOrder })),
+        horarios: BUSINESS_INFO.hours,
+        pago: BUSINESS_INFO.payment,
+      };
+    }
+    default:
+      throw new OrderError('not_allowed', `Herramienta desconocida: ${name}`);
+  }
+}
+
+/** Botones: los resuelve el backend sin llamar a Claude (confirmar exige el botón). */
+async function handleChoice(
+  deps: BotDeps,
+  input: BotInput,
+  choice: string,
+): Promise<BotReply | null> {
+  const match = /^(confirmar|cancelar):([0-9a-f-]{36})$/i.exec(choice);
+  if (!match) return null;
+  const [, action, orderId] = match as unknown as [string, string, string];
+  const now = deps.now?.() ?? new Date();
+  try {
+    if (action === 'confirmar') {
+      const order = await confirmOrder(deps.db, input, orderId, now);
+      return {
+        kind: 'text',
+        body: [
+          `¡Listo! Pedido *#${order.number}* confirmado por ${fmtMoney(order.total)}.`,
+          `Te reservamos los productos hasta las ${fmtTime(order.reservedUntil)}.`,
+          `Pagá por transferencia al alias *FASTTRACK.DEMO* y mandá el comprobante por acá.`,
+        ].join('\n'),
+      };
+    }
+    await cancelOrder(deps.db, input, orderId, now);
+    return { kind: 'text', body: 'Pedido cancelado. Si querés, armamos otro.' };
+  } catch (error) {
+    if (error instanceof OrderError) return { kind: 'text', body: error.message };
+    throw error;
+  }
+}
+
+/** Historial reciente de la conversación como turnos user/assistant (los seguidos se juntan). */
+async function history(db: Db, input: BotInput): Promise<Anthropic.MessageParam[]> {
+  const rows = await db
+    .selectFrom('messages')
+    .select(['id', 'direction', 'body', 'kind'])
+    .where('tenant_id', '=', input.tenantId)
+    .where('conversation_id', '=', input.conversationId)
+    .where('body', 'is not', null)
+    .where((eb) => eb.or([eb('direction', '=', 'in'), eb('status', '<>', 'failed')]))
+    .orderBy('created_at', 'desc')
+    .orderBy('id', 'desc')
+    .limit(HISTORY_LIMIT)
+    .execute();
+  const turns: Anthropic.MessageParam[] = [];
+  for (const r of rows.reverse()) {
+    const role = r.direction === 'in' ? 'user' : 'assistant';
+    const text = role === 'user' ? sanitizeInput(r.body ?? '') : (r.body ?? '');
+    if (!text) continue;
+    const last = turns.at(-1);
+    if (last?.role === role) last.content = `${last.content as string}\n${text}`;
+    else turns.push({ role, content: text });
+  }
+  while (turns[0]?.role === 'assistant') turns.shift();
+  if (turns.at(-1)?.role !== 'user') {
+    turns.push({ role: 'user', content: sanitizeInput(input.body ?? '') || '(mensaje vacío)' });
+  }
+  return turns;
+}
+
+/**
+ * Responde un mensaje: botón → backend; texto → Claude con herramientas (como máximo
+ * `maxToolRounds` vueltas con herramientas y una final sin ellas). Registra el gasto en
+ * `llm_usage` y deja la traza por paso.
+ */
+export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult> {
+  const started = Date.now();
+  const trace: TraceStep[] = [];
+  const at = () => Date.now() - started;
+
+  if (input.kind === 'button_reply' && input.choice) {
+    const reply = await handleChoice(deps, input, input.choice);
+    if (reply) {
+      trace.push({ step: 'bot_button', ms: at(), detail: input.choice.split(':')[0] ?? '' });
+      return { reply, trace, tools: [] };
+    }
+  }
+  if (input.kind !== 'text' && input.kind !== 'button_reply') {
+    return {
+      reply: { kind: 'text', body: 'Por ahora entiendo mensajes de texto. ¿Qué estás buscando?' },
+      trace,
+      tools: [],
+    };
+  }
+
+  const messages = await history(deps.db, input);
+  trace.push({ step: 'bot_history', ms: at(), detail: String(messages.length) });
+  const ctx: ToolContext = {
+    deps,
+    scope: { tenantId: input.tenantId, customerId: input.customerId },
+  };
+  const maxRounds = deps.maxToolRounds ?? 2;
+  const totals = {
+    input_tokens: 0,
+    output_tokens: 0,
+    cache_read_input_tokens: 0,
+    cache_creation_input_tokens: 0,
+  };
+  const tools: string[] = [];
+  let text: string;
+  let rounds = 0;
+
+  for (;;) {
+    const lastRound = rounds >= maxRounds;
+    const response = await deps.llm.create({
+      model: deps.model,
+      max_tokens: MAX_TOKENS,
+      system: systemBlocks(),
+      tools: TOOLS,
+      tool_choice: lastRound ? { type: 'none' } : { type: 'auto' },
+      messages,
+    });
+    rounds += 1;
+    totals.input_tokens += response.usage.input_tokens;
+    totals.output_tokens += response.usage.output_tokens;
+    totals.cache_read_input_tokens += response.usage.cache_read_input_tokens ?? 0;
+    totals.cache_creation_input_tokens += response.usage.cache_creation_input_tokens ?? 0;
+    trace.push({
+      step: `llm_${rounds}`,
+      ms: at(),
+      detail: `${response.stop_reason} in=${response.usage.input_tokens} cache=${response.usage.cache_read_input_tokens ?? 0}`,
+    });
+
+    text = response.content
+      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .map((b) => b.text)
+      .join('\n');
+    const calls = response.content.filter(
+      (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
+    );
+    if (response.stop_reason !== 'tool_use' || calls.length === 0 || lastRound) break;
+
+    messages.push({ role: 'assistant', content: response.content });
+    const results: Anthropic.ToolResultBlockParam[] = [];
+    for (const call of calls) {
+      tools.push(call.name);
+      try {
+        const result = await runTool(ctx, call.name, call.input as Record<string, unknown>);
+        results.push({
+          type: 'tool_result',
+          tool_use_id: call.id,
+          content: JSON.stringify(result),
+        });
+      } catch (error) {
+        if (!(error instanceof OrderError)) throw error;
+        results.push({
+          type: 'tool_result',
+          tool_use_id: call.id,
+          is_error: true,
+          content: JSON.stringify({ error: error.code, mensaje: error.message }),
+        });
+      }
+    }
+    trace.push({ step: `tools_${rounds}`, ms: at(), detail: calls.map((c) => c.name).join(',') });
+    messages.push({ role: 'user', content: results });
+    // Con el resumen ya armado, no hace falta otra vuelta: sale el mensaje con botones.
+    if (ctx.confirmation) break;
+  }
+
+  const ms = at();
+  const cost = costUsd(deps.model, totals as Anthropic.Usage);
+  await deps.db
+    .insertInto('llm_usage')
+    .values({
+      tenant_id: input.tenantId,
+      conversation_id: input.conversationId,
+      message_id: input.messageId,
+      model: deps.model,
+      rounds,
+      input_tokens: totals.input_tokens,
+      output_tokens: totals.output_tokens,
+      cache_read_tokens: totals.cache_read_input_tokens,
+      cache_write_tokens: totals.cache_creation_input_tokens,
+      cost_usd: cost.toFixed(6),
+      ms,
+    })
+    .onConflict((oc) => oc.column('message_id').doNothing())
+    .execute();
+
+  const reply: BotReply = ctx.confirmation ?? {
+    kind: 'text',
+    body: guardOutput(text) || '¿Me lo repetís? No llegué a entenderte.',
+  };
+  return { reply, trace, tools, usage: { model: deps.model, rounds, costUsd: cost, ms } };
+}

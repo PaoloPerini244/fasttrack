@@ -22,11 +22,29 @@ export interface InboundJob {
   wamid: string;
 }
 
+/** Mensaje entrante ya identificado, tal como lo recibe quien contesta (el bot). */
+export interface InboundForReply {
+  tenantId: string;
+  customerId: string;
+  conversationId: string;
+  messageId: string;
+  kind: string;
+  body: string | null;
+  choice: string | null;
+}
+
+/** Quien contesta: el canal no sabe si es el bot con Claude o el eco. */
+export type Responder = (
+  inbound: InboundForReply,
+) => Promise<{ reply: OutboundContent; trace: TraceStep[] }>;
+
 export interface ChannelDeps {
   db: Db;
   client: WhatsAppClient;
   logger: Logger;
   caps: Caps;
+  /** Sin responder (sin clave de Anthropic), contesta el eco del Hito 7. */
+  responder?: Responder;
   now?: () => Date;
 }
 
@@ -46,7 +64,7 @@ export function bossEnqueue(boss: PgBoss): EnqueueInbound {
   };
 }
 
-/** Respuesta del Hito 7: eco. El Hito 8 la reemplaza por el bot con Claude. */
+/** Respuesta del Hito 7: eco. Queda cuando no hay bot configurado. */
 export function echoReply(kind: string, body: string | null): OutboundContent {
   if (kind === 'button_reply') return { kind: 'text', body: `Elegiste: ${body ?? ''}` };
   if (kind !== 'text' || !body)
@@ -197,6 +215,8 @@ export async function handleInbound(deps: ChannelDeps, job: InboundJob): Promise
       'm.body',
       'm.status',
       'm.created_at',
+      'm.payload',
+      'k.id as customer_id',
       'k.wa_id',
       'k.bsuid',
       'c.last_inbound_at',
@@ -234,7 +254,31 @@ export async function handleInbound(deps: ChannelDeps, job: InboundJob): Promise
       detail: `${outcome} (${replies.customer}/${replies.total})`,
     });
   } else {
-    outcome = await sendOnce(deps, msg, to, 'reply', echoReply(msg.kind, msg.body));
+    let reply: OutboundContent;
+    if (deps.responder) {
+      const choice = (msg.payload as { choice?: string } | null)?.choice ?? null;
+      const answered = await deps.responder({
+        tenantId: msg.tenant_id,
+        customerId: msg.customer_id,
+        conversationId: msg.conversation_id,
+        messageId: msg.id,
+        kind: msg.kind,
+        body: msg.body,
+        choice,
+      });
+      // La traza del bot cuenta desde que arrancó; acá se lleva a «desde que llegó el mensaje».
+      const offset = since();
+      trace.push(
+        ...answered.trace.map((t) => ({
+          ...t,
+          ms: t.ms + offset - (answered.trace.at(-1)?.ms ?? 0),
+        })),
+      );
+      reply = answered.reply;
+    } else {
+      reply = echoReply(msg.kind, msg.body);
+    }
+    outcome = await sendOnce(deps, msg, to, 'reply', reply);
     trace.push({ step: 'reply', ms: since(), detail: outcome });
   }
 
@@ -249,7 +293,8 @@ export async function handleInbound(deps: ChannelDeps, job: InboundJob): Promise
 }
 
 export async function startWhatsAppJobs(boss: PgBoss, deps: ChannelDeps): Promise<void> {
-  await boss.work<InboundJob>(WHATSAPP_QUEUE, async ([job]) => {
+  // Medio segundo entre consultas (el mínimo de pg-boss): parte del objetivo de 5 s por respuesta.
+  await boss.work<InboundJob>(WHATSAPP_QUEUE, { pollingIntervalSeconds: 0.5 }, async ([job]) => {
     if (job) await handleInbound(deps, job.data);
   });
 }
