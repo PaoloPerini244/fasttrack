@@ -6,3 +6,4 @@ export * from './stock.ts';
 export * from './scan.ts';
 export * from './operations.ts';
 export * from './reports.ts';
+export * from './whatsapp.ts';

@@ -14,6 +14,8 @@ const env = z
     SEED_OWNER_NAME: z.string().min(1).default('Dueño'),
     SEED_OWNER_EMAIL: z.string(),
     SEED_OWNER_PASSWORD: z.string(),
+    // Número de WhatsApp del negocio de la demo: el webhook ubica al negocio por este id.
+    WA_PHONE_NUMBER_ID: z.string().min(1).optional(),
   })
   .parse(process.env);
 const owner = createUserSchema.parse({
@@ -36,6 +38,13 @@ try {
       .select('id')
       .where('slug', '=', env.SEED_TENANT_SLUG)
       .executeTakeFirstOrThrow();
+    if (env.WA_PHONE_NUMBER_ID) {
+      await trx
+        .updateTable('tenants')
+        .set({ whatsapp_phone_number_id: env.WA_PHONE_NUMBER_ID })
+        .where('id', '=', tenant.id)
+        .execute();
+    }
 
     await trx
       .insertInto('branches')

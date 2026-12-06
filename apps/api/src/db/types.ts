@@ -1,4 +1,4 @@
-import type { MovementType } from '@fasttrack/shared';
+import type { MovementType, OutboundStatus } from '@fasttrack/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 type CreatedAt = ColumnType<Date, never, never>;
@@ -409,6 +409,64 @@ export interface StockAlertsTable {
   resolved_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
+export interface WebhookEventsTable {
+  id: Generated<string>;
+  tenant_id: string | null;
+  source: 'whatsapp';
+  payload: unknown;
+  messages: Generated<number>;
+  statuses: Generated<number>;
+  received_at: CreatedAt;
+}
+
+export interface CustomersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  wa_id: string | null;
+  bsuid: string | null;
+  name: string | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export interface ConversationsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  customer_id: string;
+  last_inbound_at: Date | null;
+  last_outbound_at: Date | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export type MessageStatus = 'received' | 'handled' | OutboundStatus;
+
+/** Un paso de la traza de un mensaje: qué pasó y cuántos ms desde que llegó. */
+export interface TraceStep {
+  step: string;
+  ms: number;
+  detail?: string;
+}
+
+export interface MessagesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  conversation_id: string;
+  direction: 'in' | 'out';
+  wamid: string | null;
+  kind: string;
+  body: string | null;
+  payload: unknown;
+  status: MessageStatus;
+  status_at: ColumnType<Date, Date | undefined, Date>;
+  error: unknown;
+  reply_to: string | null;
+  purpose: 'reply' | 'cap_notice' | null;
+  trace: ColumnType<TraceStep[], string | undefined, string>;
+  sent_at: Date | null;
+  created_at: ColumnType<Date, Date | undefined, never>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   branches: BranchesTable;
@@ -442,4 +500,8 @@ export interface Database {
   inventory_count_lines: InventoryCountLinesTable;
   stock_daily_snapshots: StockDailySnapshotsTable;
   stock_alerts: StockAlertsTable;
+  webhook_events: WebhookEventsTable;
+  customers: CustomersTable;
+  conversations: ConversationsTable;
+  messages: MessagesTable;
 }

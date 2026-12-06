@@ -1,8 +1,10 @@
 import { PgBoss } from 'pg-boss';
-import { loadDotenv, parseConfig } from './config/env.js';
+import { loadDotenv, parseConfig, senderConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createLogger } from './logger.js';
 import { startJobs } from './modules/reports/worker.js';
+import { createWhatsAppClient } from './modules/whatsapp/client.js';
+import { startWhatsAppJobs } from './modules/whatsapp/worker.js';
 
 // Segundo proceso del monolito: trabajos programados con pg-boss (cola en Postgres, sin Redis).
 // Usa el rol de la API; el esquema `pgboss` lo crea la migración 0006.
@@ -22,6 +24,17 @@ boss.on('error', (error) => {
 
 await boss.start();
 await startJobs(boss, db, logger);
+const sender = senderConfig(config);
+if (sender) {
+  await startWhatsAppJobs(boss, {
+    db,
+    logger,
+    client: createWhatsAppClient(sender),
+    caps: { perCustomer: config.WA_CAP_PER_CUSTOMER, total: config.WA_CAP_TOTAL },
+  });
+} else {
+  logger.warn('WhatsApp sin configurar: los mensajes quedan en la cola hasta cargar WA_*');
+}
 logger.info('Worker listo');
 
 async function shutdown(signal: string): Promise<void> {

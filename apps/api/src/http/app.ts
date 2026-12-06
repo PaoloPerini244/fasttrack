@@ -1,4 +1,4 @@
-import { HEALTH_PATH, type HealthResponse } from '@fasttrack/shared';
+import { HEALTH_PATH, WHATSAPP_WEBHOOK_PATH, type HealthResponse } from '@fasttrack/shared';
 import express, { type Express } from 'express';
 
 import type { Logger } from 'pino';
@@ -12,6 +12,11 @@ import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
+import {
+  whatsappWebhookRoutes,
+  type Ingest,
+  type WebhookDeps,
+} from '../modules/whatsapp/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
 import { createPgLimitStore, type LimitStore } from './rate-limit.js';
 
@@ -22,11 +27,22 @@ export interface AppDeps {
   limitStore?: LimitStore;
   /** Cookie `Secure` (en producción, siempre). */
   secureCookies?: boolean;
+  /** Webhook de WhatsApp (sin esto responde 503). */
+  whatsapp?: WebhookDeps;
+  /** Reemplaza la ingesta del webhook (tests unitarios). */
+  whatsappIngest?: Ingest;
 }
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-export function createApp({ db, logger, limitStore, secureCookies = false }: AppDeps): Express {
+export function createApp({
+  db,
+  logger,
+  limitStore,
+  secureCookies = false,
+  whatsapp,
+  whatsappIngest,
+}: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
   app.locals.limitStore = limitStore ?? createPgLimitStore(db);
@@ -40,6 +56,8 @@ export function createApp({ db, logger, limitStore, secureCookies = false }: App
     next();
   });
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === HEALTH_PATH } }));
+  // Webhook de Meta: antes del parser JSON (la firma va sobre el cuerpo crudo) y sin sesión.
+  app.use(WHATSAPP_WEBHOOK_PATH, whatsappWebhookRoutes(db, whatsapp, whatsappIngest));
   // CSRF: además de la cookie SameSite=Strict, todo cambio viaja como JSON (un formulario de otro
   // sitio no puede mandar ese Content-Type sin un preflight que la API no habilita).
   app.use((req, _res, next) => {
