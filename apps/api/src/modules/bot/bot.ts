@@ -284,6 +284,10 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
       system: systemBlocks(),
       tools: TOOLS,
       tool_choice: lastRound ? { type: 'none' } : { type: 'auto' },
+      // Haiku 4.5 va sin razonamiento; en los modelos 5.x se baja el esfuerzo (latencia de chat).
+      ...(deps.model.startsWith('claude-haiku')
+        ? {}
+        : { output_config: { effort: 'low' as const } }),
       messages,
     });
     rounds += 1;

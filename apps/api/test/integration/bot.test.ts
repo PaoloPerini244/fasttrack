@@ -1,0 +1,230 @@
+// Hito 8 · Terminado cuando: una conversación completa termina en un pedido confirmado con stock
+// reservado. Claude se simula con respuestas guionadas (las herramientas y la base son reales);
+// el set de conversaciones con Claude de verdad es `pnpm bot:eval`. Corre en el CI.
+import type Anthropic from '@anthropic-ai/sdk';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb } from '../../src/db/index.js';
+import { createMigrator } from '../../src/db/migrator.js';
+import { respond, type BotInput, type LlmClient } from '../../src/modules/bot/bot.js';
+import { createDemoStore, storeMessage, type DemoStore } from '../../src/modules/bot/demo-store.js';
+import { expireReservations } from '../../src/modules/orders/service.js';
+
+const ownerUrl = process.env.TEST_DATABASE_URL_OWNER;
+const appUrl = process.env.TEST_DATABASE_URL;
+if (!ownerUrl || !appUrl || !/@(127\.0\.0\.1|localhost)[:/]/.test(ownerUrl + appUrl)) {
+  throw new Error('TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER deben apuntar a un Postgres local');
+}
+
+const owner = createDb(ownerUrl, 1);
+const db = createDb(appUrl, 4);
+const run = Date.now().toString(36);
+let store: DemoStore;
+
+type Step = (params: Anthropic.MessageCreateParamsNonStreaming) => Anthropic.ContentBlock[];
+
+/** Claude guionado: cada llamada consume un paso y ve los resultados de herramientas anteriores. */
+class ScriptedLlm implements LlmClient {
+  calls: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  constructor(private steps: Step[]) {}
+  create(params: Anthropic.MessageCreateParamsNonStreaming) {
+    this.calls.push(params);
+    const step = this.steps.shift();
+    if (!step) throw new Error('El guion se quedó sin pasos');
+    const content = step(params);
+    return Promise.resolve({
+      id: `msg_${this.calls.length}`,
+      type: 'message',
+      role: 'assistant',
+      model: params.model,
+      content,
+      stop_reason: content.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn',
+      stop_sequence: null,
+      usage: {
+        input_tokens: 300,
+        output_tokens: 40,
+        cache_read_input_tokens: 2500,
+        cache_creation_input_tokens: 0,
+      },
+    } as unknown as Anthropic.Message);
+  }
+}
+
+let toolN = 0;
+const tool = (name: string, input: object): Anthropic.ContentBlock =>
+  ({ type: 'tool_use', id: `tu_${++toolN}`, name, input }) as Anthropic.ContentBlock;
+const text = (t: string): Anthropic.ContentBlock => ({ type: 'text', text: t, citations: null });
+
+/** El último resultado de herramienta que vio el modelo, ya parseado. */
+function lastToolResult(
+  params: Anthropic.MessageCreateParamsNonStreaming,
+): Record<string, unknown> {
+  const last = params.messages.at(-1);
+  const block = Array.isArray(last?.content)
+    ? last.content.find((b) => b.type === 'tool_result')
+    : undefined;
+  return JSON.parse((block as { content: string }).content) as Record<string, unknown>;
+}
+
+async function say(
+  llm: LlmClient,
+  who: { customerId: string; conversationId: string },
+  body: string,
+  choice?: string,
+) {
+  const messageId = await storeMessage(db, store, who.conversationId, 'in', body, {
+    kind: choice ? 'button_reply' : 'text',
+    ...(choice ? { choice } : {}),
+  });
+  const input: BotInput = {
+    tenantId: store.tenantId,
+    ...who,
+    messageId,
+    kind: choice ? 'button_reply' : 'text',
+    body,
+    choice: choice ?? null,
+  };
+  const result = await respond({ db, llm, model: 'claude-haiku-4-5' }, input);
+  await storeMessage(db, store, who.conversationId, 'out', result.reply.body);
+  return result;
+}
+
+async function reservedOf(productId: string) {
+  const row = await db
+    .selectFrom('stock_balances')
+    .select((eb) => eb.fn.sum<string>('reserved').as('reserved'))
+    .where('tenant_id', '=', store.tenantId)
+    .where('product_id', '=', productId)
+    .executeTakeFirstOrThrow();
+  return Number(row.reserved);
+}
+
+/** Arma un carrito confirmable (2 yerbas + dirección en Centro) y devuelve el botón «Confirmar». */
+async function cartReadyToConfirm(waId: string) {
+  const who = await store.customer(waId);
+  const llm = new ScriptedLlm([
+    () => [tool('buscar_productos', { texto: 'yerba playadito' })],
+    (p) => {
+      const found = lastToolResult(p).productos as { id: string }[];
+      return [tool('agregar_al_carrito', { producto_id: found[0]?.id, cantidad: 2 })];
+    },
+    () => [text('Listo, te agregué 2 Playadito. ¿A qué dirección te lo mandamos?')],
+    () => [tool('guardar_direccion', { direccion: 'Florida 100, San Nicolás' })],
+    () => [text('Perfecto, zona Centro con envío de $1.500.')],
+    () => [tool('pedir_confirmacion', {})],
+  ]);
+  await say(llm, who, 'Hola! quiero 2 yerbas playadito');
+  await say(llm, who, 'a Florida 100, San Nicolás');
+  const summary = await say(llm, who, 'dale, cerralo');
+  return { who, llm, summary };
+}
+
+beforeAll(async () => {
+  const { error } = await createMigrator(owner).migrateToLatest();
+  if (error)
+    throw error instanceof Error ? error : new Error('Falló la migración', { cause: error });
+  store = await createDemoStore(owner, db, `bot-${run}`);
+});
+
+afterAll(async () => {
+  await Promise.all([owner.destroy(), db.destroy()]);
+});
+
+describe('conversación completa', () => {
+  it('termina en un pedido confirmado con stock reservado', async () => {
+    const { who, llm, summary } = await cartReadyToConfirm(`54911${run}01`);
+
+    // Como máximo 2 vueltas con herramientas: la tercera llamada va sin herramientas.
+    expect(llm.calls[2]?.tool_choice).toEqual({ type: 'none' });
+    // El prompt fijo lleva su punto de caché y no cambia entre llamadas.
+    expect(llm.calls[0]?.system).toEqual(llm.calls[3]?.system);
+    expect(JSON.stringify(llm.calls[0]?.system)).toContain('ephemeral');
+
+    expect(summary.reply.kind).toBe('buttons');
+    expect(summary.reply.body).toContain('Total: $8.500'); // 2 × 3500 + 1500
+    const confirm = summary.reply.kind === 'buttons' ? summary.reply.buttons[0]?.id : '';
+    expect(confirm).toMatch(/^confirmar:/);
+
+    const done = await say(llm, who, 'Confirmar', confirm);
+    expect(done.reply.body).toMatch(/Pedido \*#\d+\* confirmado/);
+    const order = await db
+      .selectFrom('orders')
+      .selectAll()
+      .where('customer_id', '=', who.customerId)
+      .executeTakeFirstOrThrow();
+    expect(order).toMatchObject({ status: 'confirmed', total: '8500.00', delivery_fee: '1500.00' });
+    expect(order.reserved_until?.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
+    expect(await reservedOf(store.products.playadito)).toBe(2);
+
+    // Botón repetido (Meta reintenta o el cliente toca dos veces): no reserva de nuevo.
+    await say(llm, who, 'Confirmar', confirm);
+    expect(await reservedOf(store.products.playadito)).toBe(2);
+
+    const usage = await db
+      .selectFrom('llm_usage')
+      .select(['rounds', 'cache_read_tokens'])
+      .where('conversation_id', '=', who.conversationId)
+      .orderBy('created_at')
+      .execute();
+    expect(usage).toHaveLength(3);
+    expect(usage[0]).toMatchObject({ rounds: 3, cache_read_tokens: 7500 });
+  });
+
+  it('cancelar libera la reserva; vencer también', async () => {
+    const a = await cartReadyToConfirm(`54911${run}02`);
+    const before = await reservedOf(store.products.playadito);
+    const idA = a.summary.reply.kind === 'buttons' ? (a.summary.reply.buttons[0]?.id ?? '') : '';
+    await say(a.llm, a.who, 'Confirmar', idA);
+    expect(await reservedOf(store.products.playadito)).toBe(before + 2);
+    await say(a.llm, a.who, 'Cancelar', idA.replace('confirmar', 'cancelar'));
+    expect(await reservedOf(store.products.playadito)).toBe(before);
+
+    const b = await cartReadyToConfirm(`54911${run}03`);
+    const idB = b.summary.reply.kind === 'buttons' ? (b.summary.reply.buttons[0]?.id ?? '') : '';
+    await say(b.llm, b.who, 'Confirmar', idB);
+    expect(
+      await expireReservations(db, new Date(Date.now() + 3 * 3_600_000)),
+    ).toBeGreaterThanOrEqual(1);
+    expect(await reservedOf(store.products.playadito)).toBe(before);
+    const expired = await db
+      .selectFrom('orders')
+      .select('status')
+      .where('customer_id', '=', b.who.customerId)
+      .executeTakeFirstOrThrow();
+    expect(expired.status).toBe('expired');
+  });
+});
+
+describe('agencia acotada', () => {
+  it('no ofrece stock de cuarentena ni deja agregar más de lo disponible', async () => {
+    const who = await store.customer(`54911${run}04`);
+    const llm = new ScriptedLlm([
+      () => [tool('buscar_productos', { texto: 'aceite girasol' })],
+      (p) => {
+        const [found] = lastToolResult(p).productos as { id: string; available: number }[];
+        expect(found?.available).toBe(0);
+        return [tool('agregar_al_carrito', { producto_id: found?.id, cantidad: 1 })];
+      },
+      (p) => {
+        expect(lastToolResult(p)).toMatchObject({ error: 'insufficient' });
+        return [text('No nos queda aceite Natura.')];
+      },
+    ]);
+    const result = await say(llm, who, 'tenés aceite?');
+    expect(result.tools).toEqual(['buscar_productos', 'agregar_al_carrito']);
+  });
+
+  it('un botón con el pedido de otro cliente no confirma nada', async () => {
+    const victim = await cartReadyToConfirm(`54911${run}05`);
+    const id =
+      victim.summary.reply.kind === 'buttons' ? (victim.summary.reply.buttons[0]?.id ?? '') : '';
+    const attacker = await store.customer(`54911${run}06`);
+    const result = await say(new ScriptedLlm([]), attacker, 'Confirmar', id);
+    expect(result.reply.body).toMatch(/No encontré ese pedido/);
+    const order = await db
+      .selectFrom('orders')
+      .select('status')
+      .where('customer_id', '=', victim.who.customerId)
+      .executeTakeFirstOrThrow();
+    expect(order.status).toBe('cart');
+  });
+});

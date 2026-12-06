@@ -16,7 +16,8 @@
     "db:seed": "tsx src/scripts/seed.ts",
     "reports:sample": "tsx src/scripts/reportes-ejemplo.ts",
     "jobs:run": "tsx src/scripts/correr-trabajos.ts",
-    "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts"
+    "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts",
+    "bot:eval": "tsx src/scripts/bot-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
