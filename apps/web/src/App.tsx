@@ -5,6 +5,7 @@ import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { useMe } from './api/auth.js';
 import { AppShell } from './components/app-shell.js';
 import { BranchesPage } from './pages/branches-page.js';
+import { CatalogPage } from './pages/catalog-page.js';
 import { HomePage } from './pages/home-page.js';
 import { LoginPage } from './pages/login-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
@@ -52,6 +53,14 @@ export const router = createBrowserRouter([
         element: (
           <Guard permission="branches.read">
             <BranchesPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'catalogo',
+        element: (
+          <Guard permission="catalog.read">
+            <CatalogPage />
           </Guard>
         ),
       },

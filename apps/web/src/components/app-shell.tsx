@@ -1,4 +1,5 @@
 import {
+  AppstoreOutlined,
   HomeOutlined,
   LogoutOutlined,
   MenuOutlined,
@@ -34,6 +35,7 @@ type MenuItems = NonNullable<MenuProps['items']>;
 /** Secciones del panel y el permiso que pide cada una (sin permiso, para todos). */
 export const NAV: { key: string; label: string; icon: ReactNode; permission?: Permission }[] = [
   { key: '/', label: 'Inicio', icon: <HomeOutlined /> },
+  { key: '/catalogo', label: 'Catálogo', icon: <AppstoreOutlined />, permission: 'catalog.read' },
   { key: '/sucursales', label: 'Sucursales', icon: <ShopOutlined />, permission: 'branches.read' },
   { key: '/usuarios', label: 'Usuarios', icon: <TeamOutlined />, permission: 'users.manage' },
 ];

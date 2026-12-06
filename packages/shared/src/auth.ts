@@ -15,6 +15,8 @@ export const PERMISSIONS = [
   'users.manage',
   'branches.read',
   'branches.manage',
+  'catalog.read',
+  'catalog.manage',
   'stock.read',
   'stock.scan',
   'stock.receive',
@@ -30,6 +32,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   owner: PERMISSIONS,
   manager: [
     'branches.read',
+    'catalog.read',
+    'catalog.manage',
     'stock.read',
     'stock.scan',
     'stock.receive',
@@ -37,8 +41,8 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'stock.adjust',
     'counts.approve',
   ],
-  clerk: ['branches.read', 'stock.read', 'stock.scan'],
-  viewer: ['branches.read', 'stock.read'],
+  clerk: ['branches.read', 'catalog.read', 'stock.read', 'stock.scan'],
+  viewer: ['branches.read', 'catalog.read', 'stock.read'],
 };
 
 export function permissionsOf(role: Role): readonly Permission[] {

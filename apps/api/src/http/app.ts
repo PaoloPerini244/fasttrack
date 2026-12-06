@@ -6,6 +6,7 @@ import { pinoHttp } from 'pino-http';
 import { pingDb, type Db } from '../db/index.js';
 import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
+import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
 import { createPgLimitStore, type LimitStore } from './rate-limit.js';
@@ -43,6 +44,8 @@ export function createApp({ db, logger, limitStore, secureCookies = false }: App
     }
     next();
   });
+  // El CSV del catálogo viaja como texto dentro del JSON: esa ruta acepta hasta 6 MB.
+  app.use(CATALOG_IMPORT_PATH, express.json({ limit: '6mb' }));
   app.use(express.json({ limit: '100kb' }));
 
   app.get(HEALTH_PATH, async (_req, res) => {
@@ -54,6 +57,7 @@ export function createApp({ db, logger, limitStore, secureCookies = false }: App
   app.use('/v1/auth', authRoutes(db, { secureCookies }));
   app.use('/v1/users', userRoutes(db));
   app.use('/v1', branchRoutes(db));
+  app.use('/v1/catalog', catalogRoutes(db));
 
   app.use(notFound);
   app.use(errorHandler);

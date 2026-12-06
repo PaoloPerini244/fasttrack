@@ -8,6 +8,8 @@ export class AppError extends Error {
     readonly status: number,
     readonly code: ErrorCode | (string & {}),
     message: string,
+    /** Errores puntuales (por campo o por línea de un archivo), como los de validación. */
+    readonly issues?: { path: string; message: string }[],
   ) {
     super(message);
     this.name = 'AppError';
@@ -25,7 +27,7 @@ function pgCode(err: unknown): string | undefined {
   return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
 }
 
-/** Convención: unique → 409, FK → 422, ZodError → 422, AppError → su estado, cualquier otro → 500 (se loguea, no se expone). */
+/** Convención: unique y exclusión → 409, FK → 422, ZodError → 422, AppError → su estado, cualquier otro → 500 (se loguea, no se expone). */
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
   let status: number;
   let body: ApiError;
@@ -42,12 +44,17 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   } else if (pgCode(err) === '23505') {
     status = 409;
     body = { error: { code: 'conflict', message: 'Ya existe un registro con ese código o mail' } };
+  } else if (pgCode(err) === '23P01') {
+    status = 409;
+    body = { error: { code: 'conflict', message: 'Se superpone con otro registro vigente' } };
   } else if (pgCode(err) === '23503') {
     status = 422;
     body = { error: { code: 'validation_error', message: 'Hace referencia a algo que no existe' } };
   } else if (err instanceof AppError) {
     status = err.status;
-    body = { error: { code: err.code, message: err.message } };
+    body = {
+      error: { code: err.code, message: err.message, ...(err.issues && { issues: err.issues }) },
+    };
   } else {
     status = 500;
     req.log.error({ err }, 'Error no controlado');
