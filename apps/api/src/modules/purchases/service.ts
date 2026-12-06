@@ -161,6 +161,7 @@ export async function orderDetail(db: Db, actor: Actor, id: string): Promise<Pur
       'u.name as userName',
       'r.operation_id as operationId',
       'r.notes',
+      'r.channel',
     ])
     .where('r.tenant_id', '=', actor.tenantId)
     .where('r.order_id', '=', id)
@@ -209,6 +210,8 @@ export async function receiveOrder(
   actor: Actor,
   orderId: string,
   input: ReceiptData,
+  /** Recepción cargada desde el mensaje de un proveedor: canal y texto original. */
+  source?: { channel: 'whatsapp' | 'mcp'; text: string },
 ): Promise<ReceiptResult> {
   const order = await db
     .selectFrom('purchase_orders')
@@ -282,6 +285,7 @@ export async function receiveOrder(
             operation_id: operationId,
             notes: input.notes ?? null,
             user_id: actor.userId,
+            ...(source && { channel: source.channel, source_text: source.text }),
           })
           .returning('id')
           .executeTakeFirstOrThrow();

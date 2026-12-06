@@ -12,6 +12,7 @@ export interface TenantsTable {
   count_recount_quantity: NumericDefault;
   count_recount_value: NumericDefault;
   manager_adjust_limit: NumericDefault;
+  receipt_price_tolerance: NumericDefault;
   alerts_checked_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
@@ -122,6 +123,7 @@ export interface SuppliersTable extends BrandsTable {
   phone: string | null;
   email: string | null;
   notes: string | null;
+  wa_bsuid: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export type ProductUnit = 'unit' | 'kg' | 'l';
@@ -330,6 +332,8 @@ export interface ReceiptsTable {
   operation_id: string;
   notes: string | null;
   user_id: string | null;
+  channel: ColumnType<ReceiptChannel, ReceiptChannel | undefined, never>;
+  source_text: string | null;
   created_at: CreatedAt;
 }
 
@@ -344,6 +348,44 @@ export interface ReceiptLinesTable {
   unit_cost: Numeric;
   lot_code: string | null;
   expires_on: string | null;
+}
+
+export type ReceiptChannel = 'panel' | 'whatsapp' | 'mcp';
+export type SupplierReceiptStatus = 'registered' | 'draft' | 'confirmed' | 'discarded';
+
+/** Línea entendida de un mensaje del proveedor y cómo se cruzó con la orden. */
+export interface SupplierReceiptLine {
+  text: string;
+  productId: string | null;
+  productName: string | null;
+  orderLineId: string | null;
+  quantity: number;
+  unitCost: number | null;
+  lotCode: string | null;
+  expiresOn: string | null;
+  issues: string[];
+}
+
+export interface SupplierReceiptsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  supplier_id: string;
+  channel: 'whatsapp' | 'mcp';
+  source_ref: string;
+  source_text: string;
+  order_id: string | null;
+  status: ColumnType<
+    SupplierReceiptStatus,
+    SupplierReceiptStatus | undefined,
+    SupplierReceiptStatus
+  >;
+  lines: ColumnType<SupplierReceiptLine[], string, string>;
+  issues: ColumnType<string[], string[] | undefined, string[]>;
+  receipt_id: string | null;
+  created_by: string | null;
+  resolved_by: string | null;
+  resolved_at: Date | null;
+  created_at: CreatedAt;
 }
 
 export type CountStatus = 'counting' | 'recount' | 'review' | 'approved' | 'cancelled';
@@ -583,4 +625,5 @@ export interface Database {
   order_lines: OrderLinesTable;
   stock_reservations: StockReservationsTable;
   llm_usage: LlmUsageTable;
+  supplier_receipts: SupplierReceiptsTable;
 }

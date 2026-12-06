@@ -116,6 +116,8 @@ export const purchaseOrderSchema = purchaseOrderSummarySchema.extend({
       userName: z.string().nullable(),
       operationId: z.uuid(),
       notes: z.string().nullable(),
+      /** Por dónde se cargó: panel, mensaje del proveedor por WhatsApp o Claude por MCP. */
+      channel: z.enum(['panel', 'whatsapp', 'mcp']),
       lines: z.array(
         z.object({
           productName: z.string(),
