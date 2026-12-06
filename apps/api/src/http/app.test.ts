@@ -1,0 +1,90 @@
+import { apiErrorSchema, HEALTH_PATH } from '@fasttrack/shared';
+import express from 'express';
+import {
+  DummyDriver,
+  Kysely,
+  PostgresAdapter,
+  PostgresIntrospector,
+  PostgresQueryCompiler,
+} from 'kysely';
+import { pino } from 'pino';
+import { pinoHttp } from 'pino-http';
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import type { Db } from '../db/index.js';
+import type { Database } from '../db/types.js';
+import { createApp } from './app.js';
+import { AppError, errorHandler } from './errors.js';
+
+const logger = pino({ level: 'silent' });
+
+function fakeDb(fail: boolean): Db {
+  class Driver extends DummyDriver {
+    override acquireConnection() {
+      if (fail) return Promise.reject(new Error('sin base'));
+      return super.acquireConnection();
+    }
+  }
+  return new Kysely<Database>({
+    dialect: {
+      createAdapter: () => new PostgresAdapter(),
+      createDriver: () => new Driver(),
+      createIntrospector: (db) => new PostgresIntrospector(db),
+      createQueryCompiler: () => new PostgresQueryCompiler(),
+    },
+  });
+}
+
+describe('health', () => {
+  it('responde 200 con la base arriba', async () => {
+    const res = await request(createApp({ db: fakeDb(false), logger })).get(HEALTH_PATH);
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok', db: 'up' });
+  });
+
+  it('responde 503 con la base caída', async () => {
+    const res = await request(createApp({ db: fakeDb(true), logger })).get(HEALTH_PATH);
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'degraded', db: 'down' });
+  });
+
+  it('responde 404 con el formato de error en rutas inexistentes', async () => {
+    const res = await request(createApp({ db: fakeDb(false), logger })).get('/nada');
+    expect(res.status).toBe(404);
+    expect(res.body).toMatchObject({ error: { code: 'not_found' } });
+  });
+});
+
+describe('errorHandler', () => {
+  function appThatThrows(err: unknown) {
+    const app = express();
+    app.use(pinoHttp({ logger }));
+    app.get('/', () => {
+      throw err;
+    });
+    app.use(errorHandler);
+    return app;
+  }
+
+  it('convierte un ZodError en 422 con los campos', async () => {
+    const parsed = z.object({ name: z.string() }).safeParse({});
+    const res = await request(appThatThrows(parsed.error)).get('/');
+    expect(res.status).toBe(422);
+    const { error } = apiErrorSchema.parse(res.body);
+    expect(error.code).toBe('validation_error');
+    expect(error.issues?.[0]?.path).toBe('name');
+  });
+
+  it('respeta el estado de un AppError', async () => {
+    const res = await request(appThatThrows(new AppError(409, 'conflict', 'Ya existe'))).get('/');
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: { code: 'conflict', message: 'Ya existe' } });
+  });
+
+  it('oculta el detalle de un error inesperado', async () => {
+    const res = await request(appThatThrows(new Error('secreto'))).get('/');
+    expect(res.status).toBe(500);
+    expect(res.body).toEqual({ error: { code: 'internal_error', message: 'Error interno' } });
+  });
+});

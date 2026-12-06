@@ -1,0 +1,32 @@
+{
+  "name": "fasttrack",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @fasttrack/api predev && concurrently -k -n api,web -c blue,magenta \"pnpm --filter @fasttrack/api dev\" \"pnpm --filter @fasttrack/web dev\"",
+    "lint": "eslint . && prettier --check .",
+    "format": "prettier --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:integration": "pnpm --filter @fasttrack/api test:integration",
+    "e2e": "pnpm --filter @fasttrack/web e2e",
+    "db:migrate": "pnpm --filter @fasttrack/api db:migrate",
+    "verificar": "bash scripts/verificar.sh"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "concurrently": "^10.1.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}
