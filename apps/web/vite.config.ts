@@ -6,7 +6,7 @@ const apiUrl = process.env.API_URL ?? 'http://localhost:3000';
 
 export default defineConfig({
   plugins: [react()],
-  test: { include: ['src/**/*.test.{ts,tsx}'] },
+  test: { include: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts'] },
   server: {
     port: 5180,
     strictPort: true,

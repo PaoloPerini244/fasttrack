@@ -1,0 +1,56 @@
+# Blueprint de Render (🚀 Deploy): la API en el plan gratis, en Virginia, cerca de Neon
+# (aws-us-east-1). Un solo proceso: la API y los trabajos de pg-boss (RUN_WORKER=true). El deploy no
+# es automático: lo dispara el workflow «Deploy» con el deploy hook, después de migrar.
+services:
+  - type: web
+    name: fasttrack-api
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    autoDeployTrigger: 'off'
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @fasttrack/api...
+    startCommand: pnpm --filter @fasttrack/api start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: RUN_WORKER
+        value: 'true'
+      - key: PUBLIC_API_URL
+        value: https://fasttrack.paoloperini.dev/api
+      # Los valores se cargan a mano en el panel de Render (nunca en el repo).
+      # Rol fasttrack_app de la branch `demo` (sin dueño de las tablas), con el pooler de Neon.
+      - key: DATABASE_URL
+        sync: false
+      # Mismo valor que el secreto del Worker de Cloudflare.
+      - key: INTERNAL_SECRET
+        sync: false
+      - key: DEMO_VIEWER_EMAIL
+        value: visitante@fasttrack.demo
+      - key: BOT_DAILY_BUDGET_USD
+        value: '1'
+      - key: WA_PHONE_NUMBER_ID
+        sync: false
+      - key: WA_ACCESS_TOKEN
+        sync: false
+      - key: WA_APP_SECRET
+        sync: false
+      - key: WA_VERIFY_TOKEN
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_REGION
+        value: us-east-1
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_BUCKET
+        value: fasttrack-comprobantes

@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // El panel (🚀 Deploy): archivos del build + proxy de /api a Render + webhook de WhatsApp + cron.
+  "name": "fasttrack",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    // Solo /api y el webhook pasan por el Worker; lo demás se sirve directo, con `_headers`.
+    "run_worker_first": ["/api", "/api/*", "/webhooks/whatsapp"],
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "fasttrack.paoloperini.dev", "custom_domain": true }],
+  "triggers": {
+    // Cada 14 min de 8 a 21 (hora argentina, 11 a 23:59 UTC): Render gratis duerme a los 15 min
+    // sin tráfico. Fuera de ese horario duerme y Neon también (las horas de cómputo gratis no
+    // alcanzan para tenerlo despierto todo el día); el primer mensaje lo despierta.
+    "crons": ["*/14 11-23 * * *"],
+  },
+  "observability": { "enabled": true },
+  "vars": {
+    "API_ORIGIN": "https://fasttrack-api.onrender.com",
+    "WA_GRAPH_VERSION": "v27.0",
+  },
+  // Secretos (wrangler secret put; en local, .dev.vars): INTERNAL_SECRET, WA_APP_SECRET,
+  // WA_VERIFY_TOKEN, WA_ACCESS_TOKEN, EDGE_DATABASE_URL y, opcionales, ALERT_WEBHOOK_URL y ALERT_EMAIL.
+}

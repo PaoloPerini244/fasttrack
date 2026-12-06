@@ -461,6 +461,8 @@ export interface WebhookEventsTable {
   messages: Generated<number>;
   statuses: Generated<number>;
   received_at: CreatedAt;
+  /** Null mientras espera a la API (lo guardó el Worker de Cloudflare). */
+  processed_at: Date | null;
 }
 
 export interface CustomersTable {

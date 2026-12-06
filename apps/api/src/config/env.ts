@@ -45,6 +45,16 @@ const envSchema = z
     S3_ACCESS_KEY_ID: z.string().min(1).optional(),
     S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
     S3_BUCKET: z.string().min(1).optional(),
+    // Render gratis: un solo proceso con la API y los trabajos de pg-boss.
+    RUN_WORKER: z.stringbool().default(false),
+    // Secreto compartido con el Worker de Cloudflare (proxy, webhook y cron): rutas /internal.
+    INTERNAL_SECRET: z.string().min(32).optional(),
+    // Demo pública: el mail del usuario `viewer` con el que entra cualquiera (solo lectura).
+    DEMO_VIEWER_EMAIL: z.email().optional(),
+    // Tope diario de gasto en Claude (USD): pasado el tope, el bot contesta un mensaje fijo.
+    BOT_DAILY_BUDGET_USD: z.coerce.number().positive().default(1),
+    // Commit desplegado (Render lo carga solo): lo muestra /health para que el deploy lo espere.
+    RENDER_GIT_COMMIT: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
     const missing = S3_KEYS.filter((k) => !env[k]);
@@ -53,6 +63,9 @@ const envSchema = z
       for (const key of missing) {
         ctx.addIssue({ code: 'custom', path: [key], message: 'falta (van todas las S3_*)' });
       }
+    }
+    if (env.NODE_ENV === 'production' && !env.INTERNAL_SECRET) {
+      ctx.addIssue({ code: 'custom', path: ['INTERNAL_SECRET'], message: 'falta en producción' });
     }
   });
 

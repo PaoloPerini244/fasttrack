@@ -130,67 +130,85 @@ export async function ingestWebhook(
   payload: WebhookPayload,
   enqueue: EnqueueInbound,
 ): Promise<IngestResult> {
-  const { messages, statuses } = extractWebhook(payload);
-  return db.transaction().execute(async (trx) => {
-    const tenants = await tenantsByNumber(trx, [
-      ...new Set([...messages, ...statuses].map((x) => x.phoneNumberId)),
-    ]);
-    const tenantIds = [...new Set(tenants.values())];
-    const event = await trx
-      .insertInto('webhook_events')
-      .values({
-        tenant_id: tenantIds.length === 1 ? (tenantIds[0] ?? null) : null,
-        source: 'whatsapp',
-        payload: JSON.stringify(payload),
-        messages: messages.length,
-        statuses: statuses.length,
-      })
-      .returning('id')
-      .executeTakeFirstOrThrow();
+  return db.transaction().execute((trx) => ingestInTransaction(trx, payload, enqueue));
+}
 
-    const result: IngestResult = {
-      eventId: event.id,
-      queued: 0,
-      duplicates: 0,
-      statuses: 0,
-      unknownNumber: 0,
-    };
-    for (const m of messages) {
-      const tenantId = tenants.get(m.phoneNumberId);
-      if (!tenantId) {
-        result.unknownNumber++;
-        continue;
-      }
-      const customerId = await upsertCustomer(trx, tenantId, m);
-      const conversationId = await upsertConversation(trx, tenantId, customerId, m.sentAt);
-      const status: MessageStatus = 'received';
-      const inserted = await trx
-        .insertInto('messages')
-        .values({
-          tenant_id: tenantId,
-          conversation_id: conversationId,
-          direction: 'in',
-          wamid: m.wamid,
-          kind: m.kind,
-          body: m.body,
-          payload: JSON.stringify({ type: m.type, choice: m.choice, media: m.media }),
-          status,
-          trace: JSON.stringify([{ step: 'webhook', ms: Date.now() - m.sentAt.getTime() }]),
-        })
-        .onConflict((oc) => oc.columns(['tenant_id', 'wamid']).doNothing())
+/**
+ * Lo mismo dentro de una transacción ya abierta. Con `eventId`, el evento ya lo guardó el Worker
+ * de Cloudflare: se completa y se marca procesado en vez de insertarlo.
+ */
+export async function ingestInTransaction(
+  trx: Transaction<Database>,
+  payload: WebhookPayload,
+  enqueue: EnqueueInbound,
+  eventId?: string,
+): Promise<IngestResult> {
+  const { messages, statuses } = extractWebhook(payload);
+  const tenants = await tenantsByNumber(trx, [
+    ...new Set([...messages, ...statuses].map((x) => x.phoneNumberId)),
+  ]);
+  const tenantIds = [...new Set(tenants.values())];
+  const summary = {
+    tenant_id: tenantIds.length === 1 ? (tenantIds[0] ?? null) : null,
+    messages: messages.length,
+    statuses: statuses.length,
+    processed_at: new Date(),
+  };
+  const event = eventId
+    ? await trx
+        .updateTable('webhook_events')
+        .set(summary)
+        .where('id', '=', eventId)
         .returning('id')
-        .executeTakeFirst();
-      if (!inserted) {
-        result.duplicates++;
-        continue;
-      }
-      await enqueue(trx, { messageId: inserted.id, wamid: m.wamid });
-      result.queued++;
+        .executeTakeFirstOrThrow()
+    : await trx
+        .insertInto('webhook_events')
+        .values({ ...summary, source: 'whatsapp', payload: JSON.stringify(payload) })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+
+  const result: IngestResult = {
+    eventId: event.id,
+    queued: 0,
+    duplicates: 0,
+    statuses: 0,
+    unknownNumber: 0,
+  };
+  for (const m of messages) {
+    const tenantId = tenants.get(m.phoneNumberId);
+    if (!tenantId) {
+      result.unknownNumber++;
+      continue;
     }
-    for (const s of statuses) {
-      const tenantId = tenants.get(s.phoneNumberId);
-      if (tenantId && (await applyStatus(trx, tenantId, s))) result.statuses++;
+    const customerId = await upsertCustomer(trx, tenantId, m);
+    const conversationId = await upsertConversation(trx, tenantId, customerId, m.sentAt);
+    const status: MessageStatus = 'received';
+    const inserted = await trx
+      .insertInto('messages')
+      .values({
+        tenant_id: tenantId,
+        conversation_id: conversationId,
+        direction: 'in',
+        wamid: m.wamid,
+        kind: m.kind,
+        body: m.body,
+        payload: JSON.stringify({ type: m.type, choice: m.choice, media: m.media }),
+        status,
+        trace: JSON.stringify([{ step: 'webhook', ms: Date.now() - m.sentAt.getTime() }]),
+      })
+      .onConflict((oc) => oc.columns(['tenant_id', 'wamid']).doNothing())
+      .returning('id')
+      .executeTakeFirst();
+    if (!inserted) {
+      result.duplicates++;
+      continue;
     }
-    return result;
-  });
+    await enqueue(trx, { messageId: inserted.id, wamid: m.wamid });
+    result.queued++;
+  }
+  for (const s of statuses) {
+    const tenantId = tenants.get(s.phoneNumberId);
+    if (tenantId && (await applyStatus(trx, tenantId, s))) result.statuses++;
+  }
+  return result;
 }

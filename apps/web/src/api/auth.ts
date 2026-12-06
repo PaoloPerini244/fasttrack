@@ -36,6 +36,19 @@ export function useLogin() {
   });
 }
 
+/** Demo pública: entra como el usuario de solo lectura, sin contraseña. */
+export const DEMO_MODE = import.meta.env.VITE_DEMO === 'true';
+
+export function useDemoLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => apiRequest('/auth/demo', { method: 'POST', body: {}, schema: meSchema }),
+    onSuccess: (me) => {
+      queryClient.setQueryData(meKey, me);
+    },
+  });
+}
+
 export function useLogout() {
   return useMutation({
     mutationFn: () => apiRequest('/auth/logout', { method: 'POST' }),

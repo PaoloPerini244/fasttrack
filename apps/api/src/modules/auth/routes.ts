@@ -31,7 +31,10 @@ export function toMe(auth: Auth): Me {
   };
 }
 
-export function authRoutes(db: Db, { secureCookies }: { secureCookies: boolean }): Router {
+export function authRoutes(
+  db: Db,
+  { secureCookies, demoViewerEmail }: { secureCookies: boolean; demoViewerEmail?: string },
+): Router {
   const router = Router();
   const cookieOptions = {
     httpOnly: true,
@@ -99,6 +102,36 @@ export function authRoutes(db: Db, { secureCookies }: { secureCookies: boolean }
       res.json(toMe(auth));
     },
   );
+
+  // Demo pública: entra sin contraseña como el usuario de solo lectura (rol `viewer`). Sin
+  // DEMO_VIEWER_EMAIL la ruta no existe; si ese usuario no es `viewer`, no entra nadie.
+  if (demoViewerEmail) {
+    router.post(
+      '/demo',
+      rateLimit('demo-ip', { limit: 20, windowMs: WINDOW_MS }, byIp),
+      async (req, res) => {
+        const viewer = await db
+          .selectFrom('users')
+          .innerJoin('memberships', 'memberships.user_id', 'users.id')
+          .select(['users.id as userId', 'memberships.tenant_id as tenantId'])
+          .where('users.email', '=', demoViewerEmail)
+          .where('users.is_active', '=', true)
+          .where('memberships.is_active', '=', true)
+          .where('memberships.role', '=', 'viewer')
+          .executeTakeFirst();
+        if (!viewer) throw new AppError(404, 'not_found', 'La demo no está disponible');
+        const { token } = await createSession(db, {
+          ...viewer,
+          ip: clientIp(req),
+          userAgent: req.get('user-agent') ?? null,
+        });
+        res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_TTL_MS });
+        const auth = await loadAuth(db, token);
+        if (!auth) throw new AppError(404, 'not_found', 'La demo no está disponible');
+        res.json(toMe(auth));
+      },
+    );
+  }
 
   router.get('/me', requireAuth(db), (_req, res) => {
     res.json(toMe(authOf(res)));

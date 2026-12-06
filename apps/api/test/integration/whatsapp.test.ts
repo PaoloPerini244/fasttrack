@@ -17,6 +17,7 @@ import type {
   WhatsAppClient,
 } from '../../src/modules/whatsapp/client.js';
 import { WhatsAppApiError } from '../../src/modules/whatsapp/client.js';
+import { drainWebhookEvents } from '../../src/modules/whatsapp/drain.js';
 import { ingestWebhook } from '../../src/modules/whatsapp/ingest.js';
 import {
   bossEnqueue,
@@ -354,5 +355,57 @@ describe('topes y ventana de 24 h', () => {
       .where('reply_to', '=', msg.id)
       .executeTakeFirstOrThrow();
     expect(out).toEqual({ status: 'failed', error: { reason: 'window_closed' } });
+  });
+});
+
+describe('eventos que guarda el Worker de Cloudflare', () => {
+  const edgeUrl = appUrl.replace('fasttrack_app:app', 'fasttrack_edge:edge');
+
+  it('el rol del Worker solo puede insertar eventos', async () => {
+    const edge = createDb(edgeUrl, 1);
+    try {
+      await sql`insert into webhook_events (source, payload, messages, statuses)
+        values ('whatsapp', '{}'::jsonb, 0, 0)`.execute(edge);
+      await expect(sql`select id from webhook_events limit 1`.execute(edge)).rejects.toThrow(
+        /permission denied/,
+      );
+      await expect(sql`select id from customers limit 1`.execute(edge)).rejects.toThrow(
+        /permission denied/,
+      );
+    } finally {
+      await edge.destroy();
+    }
+  });
+
+  it('la API los procesa una sola vez: mensaje, trabajo y evento marcado', async () => {
+    await drainWebhookEvents(db, bossEnqueue(boss));
+    const wamid = `wamid.${run}.edge`;
+    const edge = createDb(edgeUrl, 1);
+    try {
+      await sql`insert into webhook_events (source, payload, messages, statuses)
+        values ('whatsapp', ${textFrom('5491100000009', wamid, 'desde el borde')}::jsonb, 1, 0)`.execute(
+        edge,
+      );
+    } finally {
+      await edge.destroy();
+    }
+    const [first, second] = await Promise.all([
+      drainWebhookEvents(db, bossEnqueue(boss)),
+      drainWebhookEvents(db, bossEnqueue(boss)),
+    ]);
+    expect(first.queued + second.queued).toBe(1);
+    expect(await inbound(wamid)).toMatchObject({ body: 'desde el borde', status: 'received' });
+    expect(await jobsFor(wamid)).toBe(1);
+    const pending = await db
+      .selectFrom('webhook_events')
+      .select('id')
+      .where('processed_at', 'is', null)
+      .execute();
+    expect(pending).toEqual([]);
+    expect(await drainWebhookEvents(db, bossEnqueue(boss))).toEqual({
+      events: 0,
+      queued: 0,
+      skipped: 0,
+    });
   });
 });

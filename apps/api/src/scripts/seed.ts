@@ -1,6 +1,7 @@
 // Crea (si no existen) el negocio de la demo, su sucursal central con dos ubicaciones y el dueño.
 // Corre con el rol dueño: `pnpm db:seed` con DATABASE_URL_OWNER y SEED_OWNER_* en el entorno.
 import { createUserSchema } from '@fasttrack/shared';
+import { randomBytes } from 'node:crypto';
 import { z } from 'zod';
 import { loadDotenv, parseOwnerUrl } from '../config/env.js';
 import { createDb } from '../db/index.js';
@@ -16,6 +17,8 @@ const env = z
     SEED_OWNER_PASSWORD: z.string(),
     // Número de WhatsApp del negocio de la demo: el webhook ubica al negocio por este id.
     WA_PHONE_NUMBER_ID: z.string().min(1).optional(),
+    // Demo pública: usuario de solo lectura con el que entra cualquiera (sin contraseña usable).
+    DEMO_VIEWER_EMAIL: z.email().optional(),
   })
   .parse(process.env);
 const owner = createUserSchema.parse({
@@ -139,6 +142,25 @@ try {
       .values({ tenant_id: tenant.id, user_id: userId, role: 'owner' })
       .onConflict((oc) => oc.constraint('memberships_tenant_user_key').doNothing())
       .execute();
+
+    if (env.DEMO_VIEWER_EMAIL) {
+      const viewer = await trx
+        .insertInto('users')
+        .values({
+          email: env.DEMO_VIEWER_EMAIL,
+          name: 'Visitante de la demo',
+          // Nadie la conoce: el visitante entra por /v1/auth/demo, nunca con contraseña.
+          password_hash: await hashPassword(randomBytes(32).toString('base64url')),
+        })
+        .onConflict((oc) => oc.column('email').doUpdateSet({ name: 'Visitante de la demo' }))
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await trx
+        .insertInto('memberships')
+        .values({ tenant_id: tenant.id, user_id: viewer.id, role: 'viewer' })
+        .onConflict((oc) => oc.constraint('memberships_tenant_user_key').doNothing())
+        .execute();
+    }
   });
   console.log(`Seed listo: ${env.SEED_TENANT_NAME} con el dueño ${owner.email}`);
 } finally {

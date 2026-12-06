@@ -88,6 +88,48 @@ describe('auth sin base', () => {
   });
 });
 
+describe('detrás del Worker de Cloudflare', () => {
+  const secret = 'x'.repeat(32);
+  const app = createApp({
+    db: fakeDb(false),
+    logger,
+    limitStore: createMemoryLimitStore(),
+    internalSecret: secret,
+    version: 'abc1234',
+    drainWebhook: () => Promise.resolve({ events: 1, queued: 1, skipped: 0 }),
+  });
+
+  it('/health queda abierto (lo usa Render) y dice el commit', async () => {
+    const res = await request(app).get(HEALTH_PATH);
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ version: 'abc1234' });
+  });
+
+  it('sin el secreto del proxy no atiende nada más', async () => {
+    const res = await request(app).get('/v1/auth/me');
+    expect(res.status).toBe(403);
+    const wrong = await request(app).get('/v1/auth/me').set('X-Proxy-Secret', 'y'.repeat(32));
+    expect(wrong.status).toBe(403);
+  });
+
+  it('con el secreto pasa y el Worker puede pedir que se procesen los eventos', async () => {
+    const me = await request(app).get('/v1/auth/me').set('X-Proxy-Secret', secret);
+    expect(me.status).toBe(401);
+    const drain = await request(app)
+      .post('/internal/whatsapp/drain')
+      .set('X-Proxy-Secret', secret)
+      .send({});
+    expect(drain.body).toEqual({ events: 1, queued: 1, skipped: 0 });
+  });
+
+  it('sin DEMO_VIEWER_EMAIL no existe la entrada a la demo', async () => {
+    const res = await request(app).post('/v1/auth/demo').set('X-Proxy-Secret', secret).send({});
+    // Cae en las rutas que piden sesión: no hay sesión de demo que obtener.
+    expect(res.status).toBe(401);
+    expect(res.get('set-cookie')).toBeUndefined();
+  });
+});
+
 describe('errorHandler', () => {
   function appThatThrows(err: unknown) {
     const app = express();
