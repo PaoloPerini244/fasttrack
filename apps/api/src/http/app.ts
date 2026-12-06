@@ -4,17 +4,45 @@ import express, { type Express } from 'express';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
 import { pingDb, type Db } from '../db/index.js';
-import { errorHandler, notFound } from './errors.js';
+import { authRoutes } from '../modules/auth/routes.js';
+import { branchRoutes } from '../modules/branches/routes.js';
+import { userRoutes } from '../modules/users/routes.js';
+import { AppError, errorHandler, notFound } from './errors.js';
+import { createPgLimitStore, type LimitStore } from './rate-limit.js';
 
 export interface AppDeps {
   db: Db;
   logger: Logger;
+  /** Dónde se cuentan los intentos (Postgres por defecto; en memoria en los tests unitarios). */
+  limitStore?: LimitStore;
+  /** Cookie `Secure` (en producción, siempre). */
+  secureCookies?: boolean;
 }
 
-export function createApp({ db, logger }: AppDeps): Express {
+const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+
+export function createApp({ db, logger, limitStore, secureCookies = false }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
+  app.locals.limitStore = limitStore ?? createPgLimitStore(db);
+  app.use((_req, res, next) => {
+    res.set({
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'DENY',
+      'Referrer-Policy': 'no-referrer',
+      'Cache-Control': 'no-store',
+    });
+    next();
+  });
   app.use(pinoHttp({ logger, autoLogging: { ignore: (req) => req.url === HEALTH_PATH } }));
+  // CSRF: además de la cookie SameSite=Strict, todo cambio viaja como JSON (un formulario de otro
+  // sitio no puede mandar ese Content-Type sin un preflight que la API no habilita).
+  app.use((req, _res, next) => {
+    if (UNSAFE_METHODS.has(req.method) && !req.is('application/json')) {
+      throw new AppError(415, 'validation_error', 'Los cambios se mandan como JSON');
+    }
+    next();
+  });
   app.use(express.json({ limit: '100kb' }));
 
   app.get(HEALTH_PATH, async (_req, res) => {
@@ -22,6 +50,10 @@ export function createApp({ db, logger }: AppDeps): Express {
     const body: HealthResponse = { status: up ? 'ok' : 'degraded', db: up ? 'up' : 'down' };
     res.status(up ? 200 : 503).json(body);
   });
+
+  app.use('/v1/auth', authRoutes(db, { secureCookies }));
+  app.use('/v1/users', userRoutes(db));
+  app.use('/v1', branchRoutes(db));
 
   app.use(notFound);
   app.use(errorHandler);

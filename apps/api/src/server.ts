@@ -7,9 +7,12 @@ loadDotenv();
 const config = parseConfig(process.env);
 const logger = createLogger(config);
 const db = createDb(config.DATABASE_URL);
-const server = createApp({ db, logger }).listen(config.PORT, () => {
-  logger.info(`API escuchando en http://localhost:${config.PORT}`);
-});
+const server = createApp({ db, logger, secureCookies: config.NODE_ENV === 'production' }).listen(
+  config.PORT,
+  () => {
+    logger.info(`API escuchando en http://localhost:${config.PORT}`);
+  },
+);
 
 function shutdown(signal: string): void {
   logger.info({ signal }, 'Cerrando');

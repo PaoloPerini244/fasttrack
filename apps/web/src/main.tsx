@@ -1,16 +1,21 @@
-import { ConfigProvider } from 'antd';
-import esES from 'antd/locale/es_ES';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App.js';
+import { RouterProvider } from 'react-router/dom';
+import { router } from './App.js';
+import { ThemeModeProvider } from './theme-mode.js';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Falta #root');
 
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+
 createRoot(root).render(
   <StrictMode>
-    <ConfigProvider locale={esES}>
-      <App />
-    </ConfigProvider>
+    <ThemeModeProvider>
+      <QueryClientProvider client={queryClient}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>
+    </ThemeModeProvider>
   </StrictMode>,
 );

@@ -1,35 +1,69 @@
-import { HEALTH_PATH, healthResponseSchema, type HealthResponse } from '@fasttrack/shared';
-import { Alert, Flex, Spin, Typography } from 'antd';
-import { useEffect, useState } from 'react';
+import type { Permission } from '@fasttrack/shared';
+import { Alert, Flex, Spin } from 'antd';
+import type { ReactNode } from 'react';
+import { createBrowserRouter, Navigate, Outlet } from 'react-router';
+import { useMe } from './api/auth.js';
+import { AppShell } from './components/app-shell.js';
+import { BranchesPage } from './pages/branches-page.js';
+import { HomePage } from './pages/home-page.js';
+import { LoginPage } from './pages/login-page.js';
+import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
+import { UsersPage } from './pages/users-page.js';
 
-type State = { kind: 'loading' } | { kind: 'ok'; health: HealthResponse } | { kind: 'error' };
-
-export function App() {
-  const [state, setState] = useState<State>({ kind: 'loading' });
-
-  useEffect(() => {
-    fetch(HEALTH_PATH)
-      .then(async (res) => healthResponseSchema.parse(await res.json()))
-      .then((health) => {
-        setState({ kind: 'ok', health });
-      })
-      .catch(() => {
-        setState({ kind: 'error' });
-      });
-  }, []);
-
+/** Panel con sesión: sin sesión, al login. */
+function PanelLayout() {
+  const me = useMe();
+  if (me.isPending) {
+    return (
+      <Flex align="center" justify="center" style={{ minHeight: '100vh' }}>
+        <Spin description="Cargando" />
+      </Flex>
+    );
+  }
+  if (me.isError) {
+    return (
+      <AppShell>
+        <Alert type="error" showIcon title="No se pudo contactar a la API" />
+      </AppShell>
+    );
+  }
+  if (!me.data) return <Navigate to="/entrar" replace />;
   return (
-    <Flex vertical align="center" justify="center" gap="middle" style={{ minHeight: '100vh' }}>
-      <Typography.Title>Fasttrack</Typography.Title>
-      <Typography.Text type="secondary">Panel de stock en construcción.</Typography.Text>
-      {state.kind === 'loading' && <Spin />}
-      {state.kind === 'ok' && (
-        <Alert
-          type={state.health.db === 'up' ? 'success' : 'warning'}
-          title={state.health.db === 'up' ? 'API y base conectadas' : 'API sin base de datos'}
-        />
-      )}
-      {state.kind === 'error' && <Alert type="error" title="No se pudo contactar a la API" />}
-    </Flex>
+    <AppShell>
+      <Outlet />
+    </AppShell>
   );
 }
+
+/** La sección exige un permiso del rol; si no lo tiene, 403 (la API también lo frena). */
+function Guard({ permission, children }: { permission: Permission; children: ReactNode }) {
+  const me = useMe().data;
+  return me?.permissions.includes(permission) ? children : <ForbiddenPage />;
+}
+
+export const router = createBrowserRouter([
+  { path: '/entrar', Component: LoginPage },
+  {
+    Component: PanelLayout,
+    children: [
+      { index: true, Component: HomePage },
+      {
+        path: 'sucursales',
+        element: (
+          <Guard permission="branches.read">
+            <BranchesPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'usuarios',
+        element: (
+          <Guard permission="users.manage">
+            <UsersPage />
+          </Guard>
+        ),
+      },
+      { path: '*', Component: NotFoundPage },
+    ],
+  },
+]);

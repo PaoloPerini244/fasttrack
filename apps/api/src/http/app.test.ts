@@ -16,6 +16,7 @@ import type { Db } from '../db/index.js';
 import type { Database } from '../db/types.js';
 import { createApp } from './app.js';
 import { AppError, errorHandler } from './errors.js';
+import { createMemoryLimitStore } from './rate-limit.js';
 
 const logger = pino({ level: 'silent' });
 
@@ -56,6 +57,37 @@ describe('health', () => {
   });
 });
 
+describe('auth sin base', () => {
+  const app = () => createApp({ db: fakeDb(true), logger, limitStore: createMemoryLimitStore() });
+
+  it('sin cookie de sesión responde 401', async () => {
+    for (const path of ['/v1/auth/me', '/v1/users', '/v1/branches']) {
+      const res = await request(app()).get(path);
+      expect(res.status, path).toBe(401);
+      expect(res.body).toMatchObject({ error: { code: 'unauthorized' } });
+    }
+  });
+
+  it('rechaza cambios que no viajan como JSON (CSRF)', async () => {
+    const res = await request(app())
+      .post('/v1/auth/login')
+      .type('form')
+      .send('email=a@b.co&password=x');
+    expect(res.status).toBe(415);
+  });
+
+  it('valida el cuerpo del login', async () => {
+    const res = await request(app()).post('/v1/auth/login').send({ email: 'no-es-mail' });
+    expect(res.status).toBe(422);
+  });
+
+  it('manda cabeceras de seguridad', async () => {
+    const res = await request(app()).get(HEALTH_PATH);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+  });
+});
+
 describe('errorHandler', () => {
   function appThatThrows(err: unknown) {
     const app = express();
@@ -80,6 +112,14 @@ describe('errorHandler', () => {
     const res = await request(appThatThrows(new AppError(409, 'conflict', 'Ya existe'))).get('/');
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: { code: 'conflict', message: 'Ya existe' } });
+  });
+
+  it('convierte un unique de Postgres en 409', async () => {
+    const res = await request(
+      appThatThrows(Object.assign(new Error('dup'), { code: '23505' })),
+    ).get('/');
+    expect(res.status).toBe(409);
+    expect(res.body).toMatchObject({ error: { code: 'conflict' } });
   });
 
   it('oculta el detalle de un error inesperado', async () => {

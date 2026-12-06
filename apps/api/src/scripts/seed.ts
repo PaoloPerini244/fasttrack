@@ -1,0 +1,99 @@
+// Crea (si no existen) el negocio de la demo, su sucursal central con dos ubicaciones y el dueño.
+// Corre con el rol dueño: `pnpm db:seed` con DATABASE_URL_OWNER y SEED_OWNER_* en el entorno.
+import { createUserSchema } from '@fasttrack/shared';
+import { z } from 'zod';
+import { loadDotenv, parseOwnerUrl } from '../config/env.js';
+import { createDb } from '../db/index.js';
+import { hashPassword } from '../modules/auth/passwords.js';
+
+loadDotenv();
+const env = z
+  .object({
+    SEED_TENANT_NAME: z.string().min(1).default('Fasttrack Demo'),
+    SEED_TENANT_SLUG: z.string().min(1).default('demo'),
+    SEED_OWNER_NAME: z.string().min(1).default('Dueño'),
+    SEED_OWNER_EMAIL: z.string(),
+    SEED_OWNER_PASSWORD: z.string(),
+  })
+  .parse(process.env);
+const owner = createUserSchema.parse({
+  email: env.SEED_OWNER_EMAIL,
+  name: env.SEED_OWNER_NAME,
+  password: env.SEED_OWNER_PASSWORD,
+  role: 'owner',
+});
+
+const db = createDb(parseOwnerUrl(process.env), 1);
+try {
+  await db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto('tenants')
+      .values({ name: env.SEED_TENANT_NAME, slug: env.SEED_TENANT_SLUG })
+      .onConflict((oc) => oc.column('slug').doNothing())
+      .execute();
+    const tenant = await trx
+      .selectFrom('tenants')
+      .select('id')
+      .where('slug', '=', env.SEED_TENANT_SLUG)
+      .executeTakeFirstOrThrow();
+
+    await trx
+      .insertInto('branches')
+      .values({ tenant_id: tenant.id, code: 'CENTRAL', name: 'Casa central' })
+      .onConflict((oc) => oc.constraint('branches_tenant_code_key').doNothing())
+      .execute();
+    const branch = await trx
+      .selectFrom('branches')
+      .select('id')
+      .where('tenant_id', '=', tenant.id)
+      .where('code', '=', 'CENTRAL')
+      .executeTakeFirstOrThrow();
+    await trx
+      .insertInto('locations')
+      .values([
+        {
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          code: 'DEP',
+          name: 'Depósito',
+          kind: 'storage',
+        },
+        {
+          tenant_id: tenant.id,
+          branch_id: branch.id,
+          code: 'SALON',
+          name: 'Salón',
+          kind: 'sales_floor',
+        },
+      ])
+      .onConflict((oc) => oc.constraint('locations_tenant_branch_code_key').doNothing())
+      .execute();
+
+    const existing = await trx
+      .selectFrom('users')
+      .select('id')
+      .where('email', '=', owner.email)
+      .executeTakeFirst();
+    const userId =
+      existing?.id ??
+      (
+        await trx
+          .insertInto('users')
+          .values({
+            email: owner.email,
+            name: owner.name,
+            password_hash: await hashPassword(owner.password),
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+      ).id;
+    await trx
+      .insertInto('memberships')
+      .values({ tenant_id: tenant.id, user_id: userId, role: 'owner' })
+      .onConflict((oc) => oc.constraint('memberships_tenant_user_key').doNothing())
+      .execute();
+  });
+  console.log(`Seed listo: ${env.SEED_TENANT_NAME} con el dueño ${owner.email}`);
+} finally {
+  await db.destroy();
+}

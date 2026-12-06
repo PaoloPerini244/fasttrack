@@ -18,7 +18,14 @@ export const notFound: RequestHandler = (req) => {
   throw new AppError(404, 'not_found', `No existe ${req.method} ${req.path}`);
 };
 
-/** Convención: ZodError → 422, AppError → su estado, cualquier otro → 500 (se loguea, no se expone). */
+/** Código SQLSTATE de un error de Postgres (pg), si lo es. */
+function pgCode(err: unknown): string | undefined {
+  if (typeof err !== 'object' || err === null || !('code' in err)) return undefined;
+  const { code } = err;
+  return typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code) ? code : undefined;
+}
+
+/** Convención: unique → 409, FK → 422, ZodError → 422, AppError → su estado, cualquier otro → 500 (se loguea, no se expone). */
 export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next) => {
   let status: number;
   let body: ApiError;
@@ -32,6 +39,12 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
         issues: err.issues.map((i) => ({ path: i.path.join('.'), message: i.message })),
       },
     };
+  } else if (pgCode(err) === '23505') {
+    status = 409;
+    body = { error: { code: 'conflict', message: 'Ya existe un registro con ese código o mail' } };
+  } else if (pgCode(err) === '23503') {
+    status = 422;
+    body = { error: { code: 'validation_error', message: 'Hace referencia a algo que no existe' } };
   } else if (err instanceof AppError) {
     status = err.status;
     body = { error: { code: err.code, message: err.message } };

@@ -1,0 +1,16 @@
+# Cabeceras de los archivos estáticos del panel (las de /api las pone la API).
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+
+# Los archivos del build llevan hash en el nombre: se guardan para siempre.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# El index siempre se revalida, así un deploy nuevo se ve al instante.
+/index.html
+  Cache-Control: no-cache

@@ -1,7 +1,15 @@
 import { z } from 'zod';
 
 /** Códigos de error de la API. Toda respuesta de error tiene la forma de `apiErrorSchema`. */
-export const ERROR_CODES = ['validation_error', 'not_found', 'internal_error'] as const;
+export const ERROR_CODES = [
+  'validation_error',
+  'not_found',
+  'internal_error',
+  'unauthorized',
+  'forbidden',
+  'conflict',
+  'rate_limited',
+] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];
 

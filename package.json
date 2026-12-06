@@ -15,6 +15,7 @@
     "test:integration": "pnpm --filter @fasttrack/api test:integration",
     "e2e": "pnpm --filter @fasttrack/web e2e",
     "db:migrate": "pnpm --filter @fasttrack/api db:migrate",
+    "db:seed": "pnpm --filter @fasttrack/api db:seed",
     "verificar": "bash scripts/verificar.sh"
   },
   "devDependencies": {

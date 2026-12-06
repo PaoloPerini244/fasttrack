@@ -81,6 +81,9 @@ jobs:
           --health-cmd "pg_isready -U test" --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       E2E_WORKERS: 2
+      # Dueño de prueba (solo existe en el Postgres descartable del CI).
+      SEED_OWNER_EMAIL: duenio@e2e.local
+      SEED_OWNER_PASSWORD: clave de prueba e2e
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -93,6 +96,7 @@ jobs:
         run: |
           psql "$TEST_DATABASE_URL_OWNER" -v ON_ERROR_STOP=1 -f scripts/ci-rol-app.sql
           DATABASE_URL_OWNER="$TEST_DATABASE_URL_OWNER" pnpm db:migrate
+          DATABASE_URL_OWNER="$TEST_DATABASE_URL_OWNER" pnpm db:seed
       # Chromium en caché, con la versión de Playwright en la clave.
       - name: Versión de Playwright
         id: playwright
