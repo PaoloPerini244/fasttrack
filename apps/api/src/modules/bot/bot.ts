@@ -188,12 +188,22 @@ async function handleChoice(
   try {
     if (action === 'confirmar') {
       const order = await confirmOrder(deps.db, input, orderId, now);
+      const business = await deps.db
+        .selectFrom('tenants')
+        .select(['payment_alias', 'payment_cbu'])
+        .where('id', '=', input.tenantId)
+        .executeTakeFirstOrThrow();
+      const to = business.payment_alias
+        ? `al alias *${business.payment_alias}*`
+        : business.payment_cbu
+          ? `al CBU *${business.payment_cbu}*`
+          : 'a la cuenta del negocio';
       return {
         kind: 'text',
         body: [
           `¡Listo! Pedido *#${order.number}* confirmado por ${fmtMoney(order.total)}.`,
           `Te reservamos los productos hasta las ${fmtTime(order.reservedUntil)}.`,
-          `Pagá por transferencia al alias *FASTTRACK.DEMO* y mandá el comprobante por acá.`,
+          `Pagá por transferencia ${to} y mandá el comprobante (foto o PDF) por acá.`,
         ].join('\n'),
       };
     }

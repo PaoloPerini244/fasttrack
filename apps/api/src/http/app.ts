@@ -10,6 +10,8 @@ import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js
 import { countRoutes } from '../modules/counts/routes.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { mcpRoutes } from '../modules/mcp/server.js';
+import { createMemoryStorage, type FileStorage } from '../modules/files/storage.js';
+import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
@@ -34,6 +36,8 @@ export interface AppDeps {
   whatsapp?: WebhookDeps;
   /** Reemplaza la ingesta del webhook (tests unitarios). */
   whatsappIngest?: Ingest;
+  /** Comprobantes de pago (S3; en memoria si no hay credenciales). */
+  storage?: FileStorage;
 }
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -46,6 +50,7 @@ export function createApp({
   whatsapp,
   whatsappIngest,
   publicUrl = 'http://localhost:3000',
+  storage = createMemoryStorage(),
 }: AppDeps): Express {
   const app = express();
   app.disable('x-powered-by');
@@ -91,6 +96,7 @@ export function createApp({
   app.use('/v1/purchases', purchaseRoutes(db));
   app.use('/v1/counts', countRoutes(db));
   app.use('/v1/reports', reportRoutes(db));
+  app.use('/v1/orders', orderRoutes(db, storage));
 
   app.use(notFound);
   app.use(errorHandler);

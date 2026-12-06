@@ -97,6 +97,7 @@ async function inbound(waId: string, body: string) {
     kind: 'text',
     body,
     choice: null,
+    media: null,
   };
 }
 

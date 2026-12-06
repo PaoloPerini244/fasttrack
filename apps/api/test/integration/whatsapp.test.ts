@@ -12,6 +12,7 @@ import { createMigrator } from '../../src/db/migrator.js';
 import { createApp } from '../../src/http/app.js';
 import type {
   OutboundContent,
+  DownloadedMedia,
   Recipient,
   WhatsAppClient,
 } from '../../src/modules/whatsapp/client.js';
@@ -58,6 +59,13 @@ class FakeClient implements WhatsAppClient {
   markReadAndTyping(wamid: string) {
     this.read.push(wamid);
     return Promise.resolve();
+  }
+  media = new Map<string, DownloadedMedia>();
+  downloadMedia(mediaId: string) {
+    const file = this.media.get(mediaId);
+    return file
+      ? Promise.resolve(file)
+      : Promise.reject(new WhatsAppApiError(404, 131052, 'No existe el medio'));
   }
 }
 

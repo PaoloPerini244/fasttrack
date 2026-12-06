@@ -38,6 +38,13 @@ try {
       .select('id')
       .where('slug', '=', env.SEED_TENANT_SLUG)
       .executeTakeFirstOrThrow();
+    // Alias de la demo: el bot lo muestra al confirmar y se compara con el comprobante.
+    await trx
+      .updateTable('tenants')
+      .set({ payment_alias: 'FASTTRACK.DEMO' })
+      .where('id', '=', tenant.id)
+      .where('payment_alias', 'is', null)
+      .execute();
     if (env.WA_PHONE_NUMBER_ID) {
       await trx
         .updateTable('tenants')

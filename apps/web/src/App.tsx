@@ -9,6 +9,7 @@ import { CatalogPage } from './pages/catalog-page.js';
 import { HomePage } from './pages/home-page.js';
 import { LoginPage } from './pages/login-page.js';
 import { CountsPage } from './pages/counts-page.js';
+import { OrdersPage } from './pages/orders-page.js';
 import { PurchasesPage } from './pages/purchases-page.js';
 import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
@@ -69,6 +70,14 @@ export const router = createBrowserRouter([
             <Suspense fallback={<Spin description="Cargando reportes" />}>
               <ReportsPage />
             </Suspense>
+          </Guard>
+        ),
+      },
+      {
+        path: 'pedidos',
+        element: (
+          <Guard permission="orders.read">
+            <OrdersPage />
           </Guard>
         ),
       },

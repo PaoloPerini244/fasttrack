@@ -87,6 +87,19 @@ const inboundMessageSchema = z.looseObject({
     })
     .optional(),
   button: z.object({ text: z.string(), payload: z.string().optional() }).optional(),
+  image: z
+    .looseObject({ id: z.string().min(1), mime_type: z.string(), caption: z.string().optional() })
+    .optional()
+    .catch(undefined),
+  document: z
+    .looseObject({
+      id: z.string().min(1),
+      mime_type: z.string(),
+      caption: z.string().optional(),
+      filename: z.string().optional(),
+    })
+    .optional()
+    .catch(undefined),
 });
 
 const statusSchema = z.looseObject({
@@ -125,7 +138,7 @@ export const webhookPayloadSchema = z.looseObject({
 
 export type WebhookPayload = z.infer<typeof webhookPayloadSchema>;
 
-export type InboundKind = 'text' | 'button_reply' | 'other';
+export type InboundKind = 'text' | 'button_reply' | 'image' | 'document' | 'other';
 
 export interface InboundMessage {
   phoneNumberId: string;
@@ -142,6 +155,13 @@ export interface InboundMessage {
   /** id del botón o de la fila elegida. */
   choice: string | null;
   type: string;
+  /** Imagen o documento (un comprobante): id del medio en Meta y su tipo. */
+  media: InboundMedia | null;
+}
+
+export interface InboundMedia {
+  id: string;
+  mimeType: string;
 }
 
 export type OutboundStatus = 'pending' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed';
@@ -158,20 +178,35 @@ const unixToDate = (ts: string) => new Date(Number(ts) * 1000);
 
 function inboundContent(
   message: z.infer<typeof inboundMessageSchema>,
-): Pick<InboundMessage, 'kind' | 'body' | 'choice'> {
+): Pick<InboundMessage, 'kind' | 'body' | 'choice' | 'media'> {
   if (message.type === 'text' && message.text) {
-    return { kind: 'text', body: message.text.body, choice: null };
+    return { kind: 'text', body: message.text.body, choice: null, media: null };
+  }
+  const file =
+    message.type === 'image'
+      ? message.image
+      : message.type === 'document'
+        ? message.document
+        : null;
+  if (file) {
+    return {
+      kind: message.type as 'image' | 'document',
+      body: file.caption ?? null,
+      choice: null,
+      media: { id: file.id, mimeType: file.mime_type },
+    };
   }
   const reply = message.interactive?.button_reply ?? message.interactive?.list_reply;
-  if (reply) return { kind: 'button_reply', body: reply.title, choice: reply.id };
+  if (reply) return { kind: 'button_reply', body: reply.title, choice: reply.id, media: null };
   if (message.button) {
     return {
       kind: 'button_reply',
       body: message.button.text,
       choice: message.button.payload ?? null,
+      media: null,
     };
   }
-  return { kind: 'other', body: null, choice: null };
+  return { kind: 'other', body: null, choice: null, media: null };
 }
 
 /** Separa los mensajes entrantes y los estados de los salientes de un webhook. */

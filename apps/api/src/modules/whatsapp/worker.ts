@@ -1,4 +1,4 @@
-import { withinServiceWindow } from '@fasttrack/shared';
+import { withinServiceWindow, type InboundMedia } from '@fasttrack/shared';
 import { sql } from 'kysely';
 import type { PgBoss } from 'pg-boss';
 import type { Logger } from 'pino';
@@ -31,6 +31,8 @@ export interface InboundForReply {
   kind: string;
   body: string | null;
   choice: string | null;
+  /** Imagen o documento (comprobante): id del medio en Meta. */
+  media: InboundMedia | null;
 }
 
 /** Quien contesta: el canal no sabe si es el bot con Claude o el eco. */
@@ -256,7 +258,8 @@ export async function handleInbound(deps: ChannelDeps, job: InboundJob): Promise
   } else {
     let reply: OutboundContent;
     if (deps.responder) {
-      const choice = (msg.payload as { choice?: string } | null)?.choice ?? null;
+      const payload = msg.payload as { choice?: string; media?: InboundMedia } | null;
+      const choice = payload?.choice ?? null;
       const answered = await deps.responder({
         tenantId: msg.tenant_id,
         customerId: msg.customer_id,
@@ -265,6 +268,7 @@ export async function handleInbound(deps: ChannelDeps, job: InboundJob): Promise
         kind: msg.kind,
         body: msg.body,
         choice,
+        media: payload?.media ?? null,
       });
       // La traza del bot cuenta desde que arrancó; acá se lleva a «desde que llegó el mensaje».
       const offset = since();

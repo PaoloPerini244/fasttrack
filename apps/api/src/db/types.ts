@@ -13,6 +13,8 @@ export interface TenantsTable {
   count_recount_value: NumericDefault;
   manager_adjust_limit: NumericDefault;
   receipt_price_tolerance: NumericDefault;
+  payment_alias: string | null;
+  payment_cbu: string | null;
   alerts_checked_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
@@ -503,13 +505,22 @@ export interface MessagesTable {
   status_at: ColumnType<Date, Date | undefined, Date>;
   error: unknown;
   reply_to: string | null;
-  purpose: 'reply' | 'cap_notice' | null;
+  purpose: 'reply' | 'cap_notice' | 'order_update' | null;
   trace: ColumnType<TraceStep[], string | undefined, string>;
   sent_at: Date | null;
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
-export type OrderStatus = 'cart' | 'confirmed' | 'paid' | 'delivered' | 'cancelled' | 'expired';
+export type OrderStatus =
+  | 'cart'
+  | 'confirmed'
+  | 'payment_reported'
+  | 'paid'
+  | 'preparing'
+  | 'on_the_way'
+  | 'delivered'
+  | 'cancelled'
+  | 'expired';
 
 export interface DeliveryZonesTable {
   id: Generated<string>;
@@ -541,6 +552,10 @@ export interface OrdersTable {
   total: ColumnType<string | null, string | number | null | undefined, string | number | null>;
   reserved_until: Date | null;
   confirmed_at: Date | null;
+  payment_reported_at: Date | null;
+  paid_at: Date | null;
+  delivered_at: Date | null;
+  cancel_reason: string | null;
   closed_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
@@ -580,6 +595,41 @@ export interface LlmUsageTable {
   cache_write_tokens: number;
   cost_usd: ColumnType<string, string | number, never>;
   ms: number;
+  created_at: CreatedAt;
+}
+
+export type PaymentReceiptStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PaymentReceiptsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  message_id: string;
+  storage_key: string;
+  content_type: string;
+  size_bytes: number;
+  amount: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  paid_on: ColumnType<string | null, string | null | undefined, string | null>;
+  destination: string | null;
+  operation_number: string | null;
+  payer_name: string | null;
+  issues: ColumnType<string[], string[] | undefined, string[]>;
+  status: ColumnType<PaymentReceiptStatus, PaymentReceiptStatus | undefined, PaymentReceiptStatus>;
+  reject_reason: string | null;
+  reviewed_by: string | null;
+  reviewed_at: Date | null;
+  created_at: CreatedAt;
+}
+
+export interface OrderEventsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  status: OrderStatus;
+  note: string | null;
+  user_id: string | null;
+  message_id: string | null;
+  notified_at: Date | null;
   created_at: CreatedAt;
 }
 
@@ -625,6 +675,8 @@ export interface Database {
   order_lines: OrderLinesTable;
   stock_reservations: StockReservationsTable;
   llm_usage: LlmUsageTable;
+  payment_receipts: PaymentReceiptsTable;
+  order_events: OrderEventsTable;
   supplier_receipts: SupplierReceiptsTable;
   oauth_clients: OAuthClientsTable;
   oauth_requests: OAuthRequestsTable;

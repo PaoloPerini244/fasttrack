@@ -173,7 +173,7 @@ export async function ingestWebhook(
           wamid: m.wamid,
           kind: m.kind,
           body: m.body,
-          payload: JSON.stringify({ type: m.type, choice: m.choice }),
+          payload: JSON.stringify({ type: m.type, choice: m.choice, media: m.media }),
           status,
           trace: JSON.stringify([{ step: 'webhook', ms: Date.now() - m.sentAt.getTime() }]),
         })

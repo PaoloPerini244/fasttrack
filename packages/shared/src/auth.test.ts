@@ -20,7 +20,12 @@ describe('permisos por rol', () => {
   });
 
   it('solo lectura no escribe nada', () => {
-    expect(permissionsOf('viewer')).toEqual(['branches.read', 'catalog.read', 'stock.read']);
+    expect(permissionsOf('viewer')).toEqual([
+      'branches.read',
+      'catalog.read',
+      'stock.read',
+      'orders.read',
+    ]);
   });
 });
 

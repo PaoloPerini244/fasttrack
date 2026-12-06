@@ -111,6 +111,37 @@ describe('extractWebhook', () => {
     expect(messages[0]).toMatchObject({ waId: null, bsuid: 'AR.9' });
   });
 
+  it('lee imágenes y PDF con el id del medio (comprobantes)', () => {
+    const { messages } = extractWebhook(
+      payload({
+        metadata,
+        messages: [
+          {
+            from: '1',
+            id: 'wamid.5',
+            timestamp: '1',
+            type: 'image',
+            image: { id: 'MEDIA1', mime_type: 'image/jpeg', caption: 'pago' },
+          },
+          {
+            from: '1',
+            id: 'wamid.6',
+            timestamp: '1',
+            type: 'document',
+            document: { id: 'MEDIA2', mime_type: 'application/pdf', filename: 'c.pdf' },
+          },
+          // Sin tipo de archivo no se puede tratar como comprobante.
+          { from: '1', id: 'wamid.7', timestamp: '1', type: 'image', image: { id: 'm' } },
+        ],
+      }),
+    );
+    expect(messages.map((m) => [m.kind, m.body, m.media])).toEqual([
+      ['image', 'pago', { id: 'MEDIA1', mimeType: 'image/jpeg' }],
+      ['document', null, { id: 'MEDIA2', mimeType: 'application/pdf' }],
+      ['other', null, null],
+    ]);
+  });
+
   it('lee la respuesta de un botón y marca lo demás como «other»', () => {
     const { messages } = extractWebhook(
       payload({
@@ -123,7 +154,7 @@ describe('extractWebhook', () => {
             type: 'interactive',
             interactive: { type: 'button_reply', button_reply: { id: 'si', title: 'Sí' } },
           },
-          { from: '1', id: 'wamid.4', timestamp: '1', type: 'image', image: { id: 'm' } },
+          { from: '1', id: 'wamid.4', timestamp: '1', type: 'sticker', sticker: { id: 'm' } },
         ],
       }),
     );

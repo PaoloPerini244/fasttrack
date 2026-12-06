@@ -524,18 +524,30 @@ export async function confirmOrder(
   });
 }
 
-/** Libera las reservas vigentes de un pedido (dentro de la transacción que lo bloqueó). */
-async function releaseReservations(
+/**
+ * Libera las reservas vigentes de un pedido (dentro de la transacción que lo bloqueó); con
+ * `locationId`, solo las de esa ubicación (la entrega vende ubicación por ubicación).
+ */
+export async function releaseReservations(
   trx: Trx,
   orderId: string,
-  reason: 'cancelled' | 'expired',
+  reason: 'cancelled' | 'expired' | 'delivered',
   now: Date,
+  locationId?: string,
 ): Promise<number> {
   const rows = await trx
     .updateTable('stock_reservations')
     .set({ released_at: now, release_reason: reason })
     .where('order_id', '=', orderId)
     .where('released_at', 'is', null)
+    .$if(locationId !== undefined, (q) =>
+      q.where('balance_id', 'in', (eb) =>
+        eb
+          .selectFrom('stock_balances')
+          .select('id')
+          .where('location_id', '=', locationId as string),
+      ),
+    )
     .returning(['balance_id', 'quantity'])
     .execute();
   for (const r of [...rows].sort((a, b) => a.balance_id.localeCompare(b.balance_id))) {
@@ -591,7 +603,7 @@ export async function expireReservations(db: Db, now = new Date(), batch = 100):
     const done = await db.transaction().execute(async (trx) => {
       const order = await trx
         .selectFrom('orders')
-        .select(['id', 'status', 'reserved_until'])
+        .select(['id', 'tenant_id', 'status', 'reserved_until'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst();
@@ -608,6 +620,11 @@ export async function expireReservations(db: Db, now = new Date(), batch = 100):
         .updateTable('orders')
         .set({ status: 'expired', closed_at: now, updated_at: now })
         .where('id', '=', order.id)
+        .execute();
+      // El worker le avisa al cliente (bandeja de salida de `order_events`).
+      await trx
+        .insertInto('order_events')
+        .values({ tenant_id: order.tenant_id, order_id: order.id, status: 'expired' })
         .execute();
       return true;
     });

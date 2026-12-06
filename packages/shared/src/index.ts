@@ -8,3 +8,4 @@ export * from './operations.ts';
 export * from './supplier-receipts.ts';
 export * from './reports.ts';
 export * from './whatsapp.ts';
+export * from './orders.ts';

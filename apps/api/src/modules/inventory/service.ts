@@ -477,6 +477,11 @@ async function runOperation(
 
 export interface MovementOptions {
   /**
+   * Trabajo previo en la misma transacción, antes de mover el stock (la entrega de un pedido
+   * libera su reserva para poder venderla). No corre si la clave ya se había usado.
+   */
+  before?: (trx: Trx) => Promise<void>;
+  /**
    * Trabajo extra en la misma transacción, después de mover el stock (la recepción de una orden,
    * el cierre de un conteo): si falla, no queda nada. No corre si la clave ya se había usado.
    */
@@ -501,6 +506,7 @@ export async function recordMovement(
     documentRef: input.documentRef,
   };
   return runOperation(db, actor, spec, async (trx, operationId) => {
+    await options.before?.(trx);
     const location = await loadLocation(trx, actor, input.locationId);
     const products = await loadProductsWithLots(
       trx,

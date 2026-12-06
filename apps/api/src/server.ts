@@ -1,7 +1,8 @@
 import { PgBoss } from 'pg-boss';
-import { loadDotenv, parseConfig, webhookConfig } from './config/env.js';
+import { loadDotenv, parseConfig, s3Config, webhookConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createApp } from './http/app.js';
+import { createS3Storage } from './modules/files/storage.js';
 import { createLogger } from './logger.js';
 import { bossEnqueue } from './modules/whatsapp/worker.js';
 
@@ -27,10 +28,12 @@ boss?.on('error', (error) => {
 await boss?.start();
 if (!webhook) logger.warn('WhatsApp sin configurar: el webhook responde 503');
 const whatsapp = webhook && boss ? { ...webhook, enqueue: bossEnqueue(boss) } : undefined;
+const s3 = s3Config(config);
 const server = createApp({
   db,
   logger,
   secureCookies: config.NODE_ENV === 'production',
+  ...(s3 ? { storage: createS3Storage(s3) } : {}),
   publicUrl: config.PUBLIC_API_URL,
   ...(whatsapp ? { whatsapp } : {}),
 }).listen(config.PORT, () => {

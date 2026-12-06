@@ -25,6 +25,8 @@ export const PERMISSIONS = [
   'counts.approve',
   'prices.manage',
   'audit.read',
+  'orders.read',
+  'orders.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -40,9 +42,11 @@ const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
     'stock.transfer',
     'stock.adjust',
     'counts.approve',
+    'orders.read',
+    'orders.manage',
   ],
-  clerk: ['branches.read', 'catalog.read', 'stock.read', 'stock.scan'],
-  viewer: ['branches.read', 'catalog.read', 'stock.read'],
+  clerk: ['branches.read', 'catalog.read', 'stock.read', 'stock.scan', 'orders.read'],
+  viewer: ['branches.read', 'catalog.read', 'stock.read', 'orders.read'],
 };
 
 export function permissionsOf(role: Role): readonly Permission[] {

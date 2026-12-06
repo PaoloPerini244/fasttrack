@@ -20,13 +20,23 @@ export interface ReplyButton {
 }
 
 export type OutboundContent =
-  { kind: 'text'; body: string } | { kind: 'buttons'; body: string; buttons: ReplyButton[] };
+  | { kind: 'text'; body: string }
+  | { kind: 'buttons'; body: string; buttons: ReplyButton[] }
+  /** Plantilla aprobada (fuera de la ventana de 24 h). `body` es el texto que se guarda. */
+  | { kind: 'template'; body: string; name: string; language: string; params: string[] };
+
+export interface DownloadedMedia {
+  bytes: Buffer;
+  contentType: string;
+}
 
 export interface WhatsAppClient {
   /** Devuelve el wamid del mensaje aceptado. */
   send(to: Recipient, content: OutboundContent, contextWamid?: string): Promise<string>;
   /** Marca el entrante como leído y muestra «escribiendo…» (se apaga al responder o a los 25 s). */
   markReadAndTyping(wamid: string): Promise<void>;
+  /** Descarga un medio del cliente (la URL de Meta dura 5 minutos; el id, 7 días). */
+  downloadMedia(mediaId: string, maxBytes: number): Promise<DownloadedMedia>;
 }
 
 export class WhatsAppApiError extends Error {
@@ -53,6 +63,18 @@ function recipientFields(to: Recipient): Record<string, string> {
 
 function contentFields(content: OutboundContent): Record<string, unknown> {
   if (content.kind === 'text') return { type: 'text', text: { body: content.body } };
+  if (content.kind === 'template') {
+    return {
+      type: 'template',
+      template: {
+        name: content.name,
+        language: { code: content.language },
+        components: [
+          { type: 'body', parameters: content.params.map((text) => ({ type: 'text', text })) },
+        ],
+      },
+    };
+  }
   if (content.buttons.length < 1 || content.buttons.length > 3) {
     throw new Error('Los botones de respuesta van de 1 a 3');
   }
@@ -75,23 +97,31 @@ export function createWhatsAppClient(
   config: WhatsAppConfig,
   fetchImpl: typeof fetch = fetch,
 ): WhatsAppClient {
-  const url = `https://graph.facebook.com/${config.graphVersion}/${config.phoneNumberId}/messages`;
+  const graph = `https://graph.facebook.com/${config.graphVersion}`;
+  const url = `${graph}/${config.phoneNumberId}/messages`;
+  const auth = { Authorization: `Bearer ${config.accessToken}` };
 
-  async function post(body: Record<string, unknown>): Promise<unknown> {
-    let response: Response;
+  async function call(
+    target: string,
+    init: Omit<RequestInit, 'headers'> & { headers?: Record<string, string> } = {},
+  ): Promise<Response> {
     try {
-      response = await fetchImpl(url, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${config.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ messaging_product: 'whatsapp', ...body }),
+      return await fetchImpl(target, {
+        ...init,
+        headers: { ...auth, ...init.headers },
         signal: AbortSignal.timeout(10_000),
       });
     } catch (error) {
       throw new WhatsAppApiError(0, null, `Sin respuesta de Meta: ${(error as Error).message}`);
     }
+  }
+
+  async function post(body: Record<string, unknown>): Promise<unknown> {
+    const response = await call(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messaging_product: 'whatsapp', ...body }),
+    });
     const json = (await response.json().catch(() => null)) as {
       error?: { code?: number; message?: string };
     } | null;
@@ -119,6 +149,35 @@ export function createWhatsAppClient(
     },
     async markReadAndTyping(wamid) {
       await post({ status: 'read', message_id: wamid, typing_indicator: { type: 'text' } });
+    },
+    async downloadMedia(mediaId, maxBytes) {
+      const meta = await call(`${graph}/${encodeURIComponent(mediaId)}`);
+      const info = (await meta.json().catch(() => null)) as {
+        url?: string;
+        mime_type?: string;
+        file_size?: number;
+        error?: { code?: number; message?: string };
+      } | null;
+      if (!meta.ok || !info?.url) {
+        throw new WhatsAppApiError(
+          meta.status,
+          info?.error?.code ?? null,
+          info?.error?.message ?? `Meta respondió ${meta.status} al pedir el medio`,
+        );
+      }
+      if (info.file_size && info.file_size > maxBytes) {
+        throw new WhatsAppApiError(413, null, `El archivo pesa ${info.file_size} bytes`);
+      }
+      // La URL es de Meta (lookaside): solo se le manda el token a ese dominio.
+      if (!/^https:\/\/([a-z0-9-]+\.)*(facebook|fbsbx|whatsapp)\.(com|net)\//.test(info.url)) {
+        throw new WhatsAppApiError(502, null, 'La URL del medio no es de Meta');
+      }
+      const file = await call(info.url);
+      if (!file.ok) throw new WhatsAppApiError(file.status, null, 'No se pudo descargar el medio');
+      const bytes = Buffer.from(await file.arrayBuffer());
+      if (bytes.length > maxBytes)
+        throw new WhatsAppApiError(413, null, 'El archivo es muy grande');
+      return { bytes, contentType: info.mime_type ?? file.headers.get('content-type') ?? '' };
     },
   };
 }
