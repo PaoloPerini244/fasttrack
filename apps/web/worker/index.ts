@@ -56,7 +56,18 @@ const hopHeaders = ['x-proxy-secret', 'x-client-ip', 'x-forwarded-for', 'host'];
 
 export async function proxyApi(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
-  const target = new URL(url.pathname.replace(/^\/api/, '') + url.search, env.API_ORIGIN);
+  const path = url.pathname.replace(/^\/api/, '');
+  // `/api//otro-host/x` haría que `new URL` cambie de host y se lleve el secreto: la ruta se pega
+  // al origen fijo y se comprueba que siga siendo la API. Las rutas /internal son solo del Worker.
+  if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
+    return new Response(null, { status: 400 });
+  }
+  if (path === '/internal' || path.startsWith('/internal/')) {
+    return new Response(null, { status: 404 });
+  }
+  const origin = new URL(env.API_ORIGIN).origin;
+  const target = new URL(origin + path + url.search);
+  if (target.origin !== origin) return new Response(null, { status: 400 });
   const headers = new Headers(request.headers);
   for (const name of hopHeaders) headers.delete(name);
   headers.set('X-Proxy-Secret', env.INTERNAL_SECRET);

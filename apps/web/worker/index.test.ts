@@ -64,6 +64,16 @@ describe('proxy de /api', () => {
     expect(headers.get('x-client-ip')).toBe('1.2.3.4');
   });
 
+  it('no deja cambiar de host ni llegar a /internal (el secreto no sale de la API)', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve(new Response('ok')));
+    vi.stubGlobal('fetch', fetchMock);
+    for (const path of ['/api//evil.com/x', '/api/\\evil.com', '/api/internal/whatsapp/drain']) {
+      const res = await proxyApi(new Request(`https://fasttrack.test${path}`), env);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('lo demás va a los archivos del build', async () => {
     const res = await worker.fetch(new Request('https://fasttrack.test/pedidos'), env, ctx());
     expect(await res.text()).toBe('index');
