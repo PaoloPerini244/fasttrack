@@ -8,6 +8,7 @@ import { BranchesPage } from './pages/branches-page.js';
 import { CatalogPage } from './pages/catalog-page.js';
 import { HomePage } from './pages/home-page.js';
 import { LoginPage } from './pages/login-page.js';
+import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
 import { UsersPage } from './pages/users-page.js';
 
@@ -48,6 +49,14 @@ export const router = createBrowserRouter([
     Component: PanelLayout,
     children: [
       { index: true, Component: HomePage },
+      {
+        path: 'stock',
+        element: (
+          <Guard permission="stock.read">
+            <StockPage />
+          </Guard>
+        ),
+      },
       {
         path: 'sucursales',
         element: (

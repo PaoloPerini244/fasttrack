@@ -1,3 +1,4 @@
+import type { MovementType } from '@fasttrack/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 type CreatedAt = ColumnType<Date, never, never>;
@@ -19,6 +20,7 @@ export interface BranchesTable {
   name: string;
   address: string | null;
   is_active: Generated<boolean>;
+  allow_negative_stock: Generated<boolean>;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }
@@ -194,6 +196,102 @@ export interface PricesTable {
   created_at: CreatedAt;
 }
 
+export interface ProductBranchSettingsTable {
+  tenant_id: string;
+  product_id: string;
+  branch_id: string;
+  min_stock: Numeric | null;
+  reorder_point: Numeric | null;
+  max_stock: Numeric | null;
+  is_active: Generated<boolean>;
+  updated_at: Generated<Date>;
+}
+
+export interface LotsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  product_id: string;
+  code: string;
+  /** `date` llega como string `YYYY-MM-DD` (ver el parser de tipos en db/index.ts). */
+  expires_on: string | null;
+  created_at: CreatedAt;
+}
+
+export type StockOperationKind = 'movement' | 'transfer_send' | 'transfer_receive' | 'reversal';
+
+export interface StockOperationsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  idempotency_key: string;
+  kind: StockOperationKind;
+  request_hash: string;
+  reason: string | null;
+  document_ref: string | null;
+  reverses_operation_id: string | null;
+  user_id: string | null;
+  created_at: CreatedAt;
+}
+
+export type TransferStatus = 'in_transit' | 'received' | 'cancelled';
+
+export interface TransfersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  from_location_id: string;
+  to_location_id: string;
+  status: TransferStatus;
+  send_operation_id: string;
+  receive_operation_id: string | null;
+  created_at: CreatedAt;
+  received_at: Date | null;
+}
+
+export interface TransferLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  transfer_id: string;
+  product_id: string;
+  lot_id: string | null;
+  quantity: Numeric;
+  unit_cost: Numeric;
+  received_quantity: Numeric | null;
+}
+
+export interface StockBalancesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  branch_id: string;
+  location_id: string;
+  product_id: string;
+  lot_id: string | null;
+  on_hand: NumericDefault;
+  reserved: NumericDefault;
+  avg_cost: NumericDefault;
+  version: Generated<number>;
+  updated_at: Generated<Date>;
+}
+
+export interface StockMovementsTable {
+  id: Generated<string>;
+  seq: ColumnType<string, never, never>;
+  tenant_id: string;
+  operation_id: string;
+  branch_id: string;
+  location_id: string;
+  product_id: string;
+  lot_id: string | null;
+  type: MovementType;
+  quantity: Numeric;
+  unit_cost: Numeric;
+  balance_after: Numeric;
+  avg_cost_after: Numeric;
+  needs_review: Generated<boolean>;
+  transfer_id: string | null;
+  reverses_movement_id: string | null;
+  user_id: string | null;
+  created_at: CreatedAt;
+}
+
 export interface Database {
   tenants: TenantsTable;
   branches: BranchesTable;
@@ -212,4 +310,11 @@ export interface Database {
   supplier_products: SupplierProductsTable;
   price_lists: PriceListsTable;
   prices: PricesTable;
+  product_branch_settings: ProductBranchSettingsTable;
+  lots: LotsTable;
+  stock_operations: StockOperationsTable;
+  transfers: TransfersTable;
+  transfer_lines: TransferLinesTable;
+  stock_balances: StockBalancesTable;
+  stock_movements: StockMovementsTable;
 }

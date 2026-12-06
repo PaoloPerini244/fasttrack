@@ -1,6 +1,7 @@
 import {
   AppstoreOutlined,
   HomeOutlined,
+  InboxOutlined,
   LogoutOutlined,
   MenuOutlined,
   MoonOutlined,
@@ -36,6 +37,7 @@ type MenuItems = NonNullable<MenuProps['items']>;
 export const NAV: { key: string; label: string; icon: ReactNode; permission?: Permission }[] = [
   { key: '/', label: 'Inicio', icon: <HomeOutlined /> },
   { key: '/catalogo', label: 'Catálogo', icon: <AppstoreOutlined />, permission: 'catalog.read' },
+  { key: '/stock', label: 'Stock', icon: <InboxOutlined />, permission: 'stock.read' },
   { key: '/sucursales', label: 'Sucursales', icon: <ShopOutlined />, permission: 'branches.read' },
   { key: '/usuarios', label: 'Usuarios', icon: <TeamOutlined />, permission: 'users.manage' },
 ];

@@ -199,7 +199,7 @@ function BranchModal({ branch, onClose }: { branch: Branch | null; onClose: () =
         layout="vertical"
         requiredMark={false}
         onFinish={(values) => void onFinish(values)}
-        initialValues={branch ?? { isActive: true }}
+        initialValues={branch ?? { isActive: true, allowNegativeStock: false }}
       >
         <Form.Item label="Código" name="code" rules={[{ required: true, message: 'Obligatorio' }]}>
           <Input autoComplete="off" />
@@ -211,6 +211,14 @@ function BranchModal({ branch, onClose }: { branch: Branch | null; onClose: () =
           <Input autoComplete="off" />
         </Form.Item>
         <Form.Item label="Activa" name="isActive" valuePropName="checked">
+          <Switch />
+        </Form.Item>
+        <Form.Item
+          label="Permitir stock negativo"
+          name="allowNegativeStock"
+          valuePropName="checked"
+          extra="Para vender en mostrador antes de cargar la recepción; queda marcado para revisar."
+        >
           <Switch />
         </Form.Item>
       </Form>

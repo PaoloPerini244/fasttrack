@@ -20,7 +20,14 @@ import {
 import type { Auth } from '../auth/sessions.js';
 import { idParam } from '../params.js';
 
-const branchColumns = ['id', 'code', 'name', 'address', 'is_active as isActive'] as const;
+const branchColumns = [
+  'id',
+  'code',
+  'name',
+  'address',
+  'is_active as isActive',
+  'allow_negative_stock as allowNegativeStock',
+] as const;
 const locationColumns = [
   'id',
   'branch_id as branchId',
@@ -71,6 +78,7 @@ export function branchRoutes(db: Db): Router {
           name: input.name,
           address: input.address,
           is_active: input.isActive,
+          allow_negative_stock: input.allowNegativeStock,
         })
         .returning(branchColumns)
         .executeTakeFirstOrThrow();
@@ -100,6 +108,9 @@ export function branchRoutes(db: Db): Router {
           ...(input.name !== undefined && { name: input.name }),
           ...(input.address !== undefined && { address: input.address }),
           ...(input.isActive !== undefined && { is_active: input.isActive }),
+          ...(input.allowNegativeStock !== undefined && {
+            allow_negative_stock: input.allowNegativeStock,
+          }),
           updated_at: new Date(),
         })
         .where('tenant_id', '=', auth.tenantId)

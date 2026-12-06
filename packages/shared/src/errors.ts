@@ -9,6 +9,7 @@ export const ERROR_CODES = [
   'forbidden',
   'conflict',
   'rate_limited',
+  'insufficient_stock',
 ] as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[number];

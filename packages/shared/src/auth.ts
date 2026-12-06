@@ -137,11 +137,14 @@ const branchFields = {
   name: nameSchema,
   address: z.string().trim().max(200).nullable(),
   isActive: z.boolean(),
+  /** 📦 › 8. Stock negativo: prohibido por defecto; si se permite, el movimiento queda para revisar. */
+  allowNegativeStock: z.boolean(),
 };
 export const branchInputSchema = z.object({
   ...branchFields,
   address: branchFields.address.default(null),
   isActive: branchFields.isActive.default(true),
+  allowNegativeStock: branchFields.allowNegativeStock.default(false),
 });
 /** Edición parcial: sin valores por defecto, lo que no viene no cambia. */
 export const branchPatchSchema = z.object(branchFields).partial();
@@ -153,6 +156,7 @@ export const branchSchema = z.object({
   name: z.string(),
   address: z.string().nullable(),
   isActive: z.boolean(),
+  allowNegativeStock: z.boolean(),
 });
 export type Branch = z.infer<typeof branchSchema>;
 

@@ -47,6 +47,11 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, _next)
   } else if (pgCode(err) === '23P01') {
     status = 409;
     body = { error: { code: 'conflict', message: 'Se superpone con otro registro vigente' } };
+  } else if (pgCode(err) === '40P01' || pgCode(err) === '40001') {
+    status = 409;
+    body = {
+      error: { code: 'conflict', message: 'Chocó con otra operación al mismo tiempo: reintentá' },
+    };
   } else if (pgCode(err) === '23503') {
     status = 422;
     body = { error: { code: 'validation_error', message: 'Hace referencia a algo que no existe' } };
