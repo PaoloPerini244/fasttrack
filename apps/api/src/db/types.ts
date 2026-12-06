@@ -467,6 +467,80 @@ export interface MessagesTable {
   created_at: ColumnType<Date, Date | undefined, never>;
 }
 
+export type OrderStatus = 'cart' | 'confirmed' | 'paid' | 'delivered' | 'cancelled' | 'expired';
+
+export interface DeliveryZonesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  branch_id: string;
+  name: string;
+  keywords: ColumnType<string[], string[] | undefined, string[]>;
+  fee: ColumnType<string, string | number | undefined, string | number>;
+  min_order: ColumnType<string, string | number | undefined, string | number>;
+  is_active: Generated<boolean>;
+  created_at: CreatedAt;
+}
+
+export interface OrdersTable {
+  id: Generated<string>;
+  tenant_id: string;
+  number: ColumnType<number, never, never>;
+  customer_id: string;
+  status: ColumnType<OrderStatus, OrderStatus | undefined, OrderStatus>;
+  address: string | null;
+  zone_id: string | null;
+  branch_id: string | null;
+  subtotal: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  delivery_fee: ColumnType<
+    string | null,
+    string | number | null | undefined,
+    string | number | null
+  >;
+  total: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  reserved_until: Date | null;
+  confirmed_at: Date | null;
+  closed_at: Date | null;
+  created_at: CreatedAt;
+  updated_at: UpdatedAt;
+}
+
+export interface OrderLinesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  product_id: string;
+  quantity: ColumnType<string, string | number, string | number>;
+  unit_price: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+}
+
+export interface StockReservationsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  order_id: string;
+  balance_id: string;
+  product_id: string;
+  quantity: ColumnType<string, string | number, never>;
+  created_at: CreatedAt;
+  released_at: Date | null;
+  release_reason: 'cancelled' | 'expired' | 'delivered' | null;
+}
+
+export interface LlmUsageTable {
+  id: Generated<string>;
+  tenant_id: string;
+  conversation_id: string | null;
+  message_id: string | null;
+  model: string;
+  rounds: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_usd: ColumnType<string, string | number, never>;
+  ms: number;
+  created_at: CreatedAt;
+}
+
 export interface Database {
   tenants: TenantsTable;
   branches: BranchesTable;
@@ -504,4 +578,9 @@ export interface Database {
   customers: CustomersTable;
   conversations: ConversationsTable;
   messages: MessagesTable;
+  delivery_zones: DeliveryZonesTable;
+  orders: OrdersTable;
+  order_lines: OrderLinesTable;
+  stock_reservations: StockReservationsTable;
+  llm_usage: LlmUsageTable;
 }

@@ -1,0 +1,637 @@
+import { allocateFefo, fromMilli, toMilli } from '@fasttrack/shared';
+import { sql } from 'kysely';
+import type { Db } from '../../db/index.js';
+import type { OrderStatus } from '../../db/types.js';
+import { searchProducts } from '../catalog/queries.js';
+import type { Trx } from '../inventory/service.js';
+
+// Pedidos del bot (📦 Reglas de negocio de stock › 7. Reservas). Todo se hace con el cliente que
+// identificó el webhook (`CustomerScope`): nada de lo que diga el mensaje elige a otro cliente.
+// El carrito es un pedido en `cart`; al confirmar (botón, nunca el modelo) se reserva el disponible
+// de la sucursal que entrega, FEFO y sin lotes vencidos, con vencimiento.
+
+export interface CustomerScope {
+  tenantId: string;
+  customerId: string;
+}
+
+/** Error esperable que el bot le explica al cliente (no es una falla del sistema). */
+export class OrderError extends Error {
+  constructor(
+    readonly code:
+      | 'not_found'
+      | 'invalid_quantity'
+      | 'insufficient'
+      | 'no_price'
+      | 'empty_cart'
+      | 'no_address'
+      | 'below_minimum'
+      | 'not_allowed',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'OrderError';
+  }
+}
+
+/** Ubicaciones de las que se vende y entrega (no recepción ni cuarentena). */
+const SELLABLE_KINDS = ['storage', 'sales_floor'] as const;
+export const RESERVATION_HOURS = 2;
+const money = (n: number) => Math.round(n * 100) / 100;
+
+export async function defaultBranchId(db: Db | Trx, tenantId: string): Promise<string> {
+  const row = await db
+    .selectFrom('branches')
+    .select('id')
+    .where('tenant_id', '=', tenantId)
+    .where('is_active', '=', true)
+    .orderBy('created_at')
+    .orderBy('id')
+    .executeTakeFirst();
+  if (!row) throw new OrderError('not_found', 'El negocio no tiene sucursales activas');
+  return row.id;
+}
+
+/** Disponible para vender en la sucursal (físico − reservado, sin lotes vencidos), en milésimas. */
+async function availability(
+  db: Db | Trx,
+  tenantId: string,
+  branchId: string,
+  productIds: string[],
+): Promise<Map<string, number>> {
+  if (productIds.length === 0) return new Map();
+  const rows = await db
+    .selectFrom('stock_balances as s')
+    .innerJoin('locations as l', 'l.id', 's.location_id')
+    .leftJoin('lots', 'lots.id', 's.lot_id')
+    .select([
+      's.product_id as productId',
+      sql<string>`greatest(sum(s.on_hand - s.reserved), 0)`.as('available'),
+    ])
+    .where('s.tenant_id', '=', tenantId)
+    .where('s.branch_id', '=', branchId)
+    .where('s.product_id', 'in', productIds)
+    .where('l.kind', 'in', SELLABLE_KINDS)
+    .where('l.is_active', '=', true)
+    .where((eb) =>
+      eb.or([
+        eb('lots.expires_on', 'is', null),
+        eb('lots.expires_on', '>=', sql<string>`current_date`),
+      ]),
+    )
+    .groupBy('s.product_id')
+    .execute();
+  return new Map(rows.map((r) => [r.productId, toMilli(r.available)]));
+}
+
+async function currentPrices(db: Db | Trx, tenantId: string, productIds: string[]) {
+  if (productIds.length === 0) return new Map<string, number>();
+  const rows = await db
+    .selectFrom('prices as pr')
+    .innerJoin('price_lists as pl', 'pl.id', 'pr.price_list_id')
+    .select(['pr.product_id as productId', sql<number>`pr.price::float8`.as('price')])
+    .where('pr.tenant_id', '=', tenantId)
+    .where('pl.is_default', '=', true)
+    .where('pr.product_id', 'in', productIds)
+    .where('pr.valid_from', '<=', sql<Date>`now()`)
+    .where((eb) => eb.or([eb('pr.valid_to', 'is', null), eb('pr.valid_to', '>', sql<Date>`now()`)]))
+    .execute();
+  return new Map(rows.map((r) => [r.productId, r.price]));
+}
+
+async function openCart(db: Db | Trx, scope: CustomerScope) {
+  return db
+    .selectFrom('orders')
+    .selectAll()
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('status', '=', 'cart')
+    .executeTakeFirst();
+}
+
+async function deliveryBranch(db: Db | Trx, scope: CustomerScope): Promise<string> {
+  const cart = await openCart(db, scope);
+  return cart?.branch_id ?? defaultBranchId(db, scope.tenantId);
+}
+
+export interface FoundProduct {
+  id: string;
+  name: string;
+  brand: string | null;
+  unit: 'unit' | 'kg' | 'l';
+  price: number;
+  available: number;
+}
+
+/** Búsqueda difusa del catálogo con precio y disponible juntos (una sola vuelta del modelo). */
+export async function findProducts(
+  db: Db,
+  scope: CustomerScope,
+  text: string,
+  limit = 5,
+): Promise<FoundProduct[]> {
+  const page = await searchProducts(db, scope.tenantId, {
+    q: text.slice(0, 80),
+    page: 1,
+    pageSize: limit,
+    active: 'true',
+  });
+  const branchId = await deliveryBranch(db, scope);
+  const ids = page.items.map((p) => p.id);
+  const stock = await availability(db, scope.tenantId, branchId, ids);
+  return page.items
+    .filter((p) => p.price !== null)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      brand: p.brandName,
+      unit: p.unit,
+      price: p.price as number,
+      available: Number(fromMilli(stock.get(p.id) ?? 0)),
+    }));
+}
+
+export interface CartView {
+  orderId: string | null;
+  lines: {
+    productId: string;
+    name: string;
+    unit: string;
+    quantity: number;
+    unitPrice: number | null;
+    lineTotal: number | null;
+    available: number;
+  }[];
+  subtotal: number;
+  address: string | null;
+  zone: { name: string; fee: number; minOrder: number } | null;
+  total: number | null;
+}
+
+export async function viewCart(db: Db | Trx, scope: CustomerScope): Promise<CartView> {
+  const cart = await openCart(db, scope);
+  if (!cart) {
+    return { orderId: null, lines: [], subtotal: 0, address: null, zone: null, total: null };
+  }
+  const lines = await db
+    .selectFrom('order_lines as ol')
+    .innerJoin('products as p', 'p.id', 'ol.product_id')
+    .select(['ol.product_id as productId', 'p.name', 'p.unit', 'ol.quantity'])
+    .where('ol.order_id', '=', cart.id)
+    .orderBy('p.name')
+    .execute();
+  const ids = lines.map((l) => l.productId);
+  const branchId = cart.branch_id ?? (await defaultBranchId(db, scope.tenantId));
+  const [prices, stock] = await Promise.all([
+    currentPrices(db, scope.tenantId, ids),
+    availability(db, scope.tenantId, branchId, ids),
+  ]);
+  const zone = cart.zone_id
+    ? await db
+        .selectFrom('delivery_zones')
+        .select([
+          'name',
+          sql<number>`fee::float8`.as('fee'),
+          sql<number>`min_order::float8`.as('minOrder'),
+        ])
+        .where('id', '=', cart.zone_id)
+        .executeTakeFirst()
+    : undefined;
+  const view = lines.map((l) => {
+    const quantity = Number(l.quantity);
+    const unitPrice = prices.get(l.productId) ?? null;
+    return {
+      productId: l.productId,
+      name: l.name,
+      unit: l.unit,
+      quantity,
+      unitPrice,
+      lineTotal: unitPrice === null ? null : money(unitPrice * quantity),
+      available: Number(fromMilli(stock.get(l.productId) ?? 0)),
+    };
+  });
+  const subtotal = money(view.reduce((sum, l) => sum + (l.lineTotal ?? 0), 0));
+  return {
+    orderId: cart.id,
+    lines: view,
+    subtotal,
+    address: cart.address,
+    zone: zone ?? null,
+    total: zone ? money(subtotal + zone.fee) : null,
+  };
+}
+
+/** Pone la cantidad total de un producto en el carrito (0 lo quita). Valida precio y disponible. */
+export async function setCartItem(
+  db: Db,
+  scope: CustomerScope,
+  productId: string,
+  quantity: number,
+): Promise<CartView> {
+  if (!Number.isFinite(quantity) || quantity < 0 || quantity > 1000) {
+    throw new OrderError('invalid_quantity', 'La cantidad tiene que estar entre 0 y 1000');
+  }
+  const product = await db
+    .selectFrom('products')
+    .select(['id', 'name', 'unit'])
+    .where('tenant_id', '=', scope.tenantId)
+    .where('id', '=', productId)
+    .where('is_active', '=', true)
+    .executeTakeFirst();
+  if (!product) throw new OrderError('not_found', 'Ese producto no existe; buscalo de nuevo');
+  if (product.unit === 'unit' && !Number.isInteger(quantity)) {
+    throw new OrderError('invalid_quantity', `${product.name} se vende por unidad entera`);
+  }
+
+  return db.transaction().execute(async (trx) => {
+    await trx
+      .insertInto('orders')
+      .values({ tenant_id: scope.tenantId, customer_id: scope.customerId })
+      .onConflict((oc) =>
+        oc.columns(['tenant_id', 'customer_id']).where('status', '=', 'cart').doNothing(),
+      )
+      .execute();
+    const cart = await trx
+      .selectFrom('orders')
+      .select(['id', 'branch_id'])
+      .where('tenant_id', '=', scope.tenantId)
+      .where('customer_id', '=', scope.customerId)
+      .where('status', '=', 'cart')
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+
+    if (quantity === 0) {
+      await trx
+        .deleteFrom('order_lines')
+        .where('order_id', '=', cart.id)
+        .where('product_id', '=', productId)
+        .execute();
+    } else {
+      const price = (await currentPrices(trx, scope.tenantId, [productId])).get(productId);
+      if (price === undefined) {
+        throw new OrderError('no_price', `${product.name} no tiene precio: no se puede vender`);
+      }
+      const branchId = cart.branch_id ?? (await defaultBranchId(trx, scope.tenantId));
+      const available =
+        (await availability(trx, scope.tenantId, branchId, [productId])).get(productId) ?? 0;
+      if (toMilli(quantity) > available) {
+        throw new OrderError(
+          'insufficient',
+          `De ${product.name} hay ${fromMilli(available).replace(/\.?0+$/, '')} disponibles`,
+        );
+      }
+      await trx
+        .insertInto('order_lines')
+        .values({ tenant_id: scope.tenantId, order_id: cart.id, product_id: productId, quantity })
+        .onConflict((oc) => oc.columns(['order_id', 'product_id']).doUpdateSet({ quantity }))
+        .execute();
+    }
+    await trx
+      .updateTable('orders')
+      .set({ updated_at: new Date() })
+      .where('id', '=', cart.id)
+      .execute();
+    return viewCart(trx, scope);
+  });
+}
+
+const normalize = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+export interface ZoneView {
+  name: string;
+  fee: number;
+  minOrder: number;
+}
+
+export async function listZones(db: Db | Trx, tenantId: string) {
+  return db
+    .selectFrom('delivery_zones')
+    .select([
+      'id',
+      'name',
+      'branch_id as branchId',
+      'keywords',
+      sql<number>`fee::float8`.as('fee'),
+      sql<number>`min_order::float8`.as('minOrder'),
+    ])
+    .where('tenant_id', '=', tenantId)
+    .where('is_active', '=', true)
+    .orderBy('name')
+    .execute();
+}
+
+/** Asigna la zona por palabras de la dirección (barrio, localidad). Sin zona, no se guarda. */
+export function matchZone<Z extends { name: string; keywords: string[] }>(
+  zones: Z[],
+  address: string,
+): Z | undefined {
+  const text = ` ${normalize(address).replace(/[^a-z0-9]+/g, ' ')} `;
+  return zones.find((z) =>
+    [z.name, ...z.keywords].some((k) => {
+      const key = normalize(k)
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+      return key !== '' && text.includes(` ${key} `);
+    }),
+  );
+}
+
+export async function setAddress(
+  db: Db,
+  scope: CustomerScope,
+  address: string,
+): Promise<{ saved: boolean; zone: ZoneView | null; zones: ZoneView[] }> {
+  const clean = address.replace(/\s+/g, ' ').trim().slice(0, 200);
+  const zones = await listZones(db, scope.tenantId);
+  const view = (z: (typeof zones)[number]) => ({ name: z.name, fee: z.fee, minOrder: z.minOrder });
+  const zone = clean.length >= 5 ? matchZone(zones, clean) : undefined;
+  if (!zone) return { saved: false, zone: null, zones: zones.map(view) };
+  await db
+    .insertInto('orders')
+    .values({ tenant_id: scope.tenantId, customer_id: scope.customerId })
+    .onConflict((oc) =>
+      oc.columns(['tenant_id', 'customer_id']).where('status', '=', 'cart').doNothing(),
+    )
+    .execute();
+  await db
+    .updateTable('orders')
+    .set({ address: clean, zone_id: zone.id, branch_id: zone.branchId, updated_at: new Date() })
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('status', '=', 'cart')
+    .execute();
+  return { saved: true, zone: view(zone), zones: zones.map(view) };
+}
+
+/** Lo que falta para poder pedir la confirmación (el resumen que acompaña al botón). */
+export async function checkout(
+  db: Db | Trx,
+  scope: CustomerScope,
+): Promise<CartView & { orderId: string; total: number }> {
+  const cart = await viewCart(db, scope);
+  if (!cart.orderId || cart.lines.length === 0)
+    throw new OrderError('empty_cart', 'El carrito está vacío');
+  if (!cart.zone || cart.total === null) {
+    throw new OrderError('no_address', 'Falta la dirección de entrega');
+  }
+  if (cart.lines.some((l) => l.unitPrice === null)) {
+    throw new OrderError('no_price', 'Un producto del carrito ya no tiene precio');
+  }
+  const short = cart.lines.find((l) => l.quantity > l.available);
+  if (short) {
+    throw new OrderError('insufficient', `De ${short.name} hay ${short.available} disponibles`);
+  }
+  if (cart.subtotal < cart.zone.minOrder) {
+    throw new OrderError(
+      'below_minimum',
+      `El mínimo para ${cart.zone.name} es $${cart.zone.minOrder}; el carrito suma $${cart.subtotal}`,
+    );
+  }
+  return { ...cart, orderId: cart.orderId, total: cart.total };
+}
+
+export interface ConfirmedOrder {
+  orderId: string;
+  number: number;
+  total: number;
+  reservedUntil: Date;
+  replayed: boolean;
+}
+
+/**
+ * Confirma el carrito (lo llama el backend al recibir el botón «Confirmar», nunca el modelo):
+ * bloquea el pedido y los saldos de la sucursal, reserva FEFO sin vencidos, congela precios y
+ * totales y deja el vencimiento. Si ya estaba confirmado, devuelve lo mismo (botón repetido).
+ */
+export async function confirmOrder(
+  db: Db,
+  scope: CustomerScope,
+  orderId: string,
+  now = new Date(),
+): Promise<ConfirmedOrder> {
+  return db.transaction().execute(async (trx) => {
+    const order = await trx
+      .selectFrom('orders')
+      .select(['id', 'number', 'status', 'branch_id', 'zone_id', 'total', 'reserved_until'])
+      .where('tenant_id', '=', scope.tenantId)
+      .where('customer_id', '=', scope.customerId)
+      .where('id', '=', orderId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!order) throw new OrderError('not_found', 'No encontré ese pedido');
+    if (order.status === 'confirmed' && order.reserved_until) {
+      return {
+        orderId: order.id,
+        number: order.number,
+        total: Number(order.total),
+        reservedUntil: order.reserved_until,
+        replayed: true,
+      };
+    }
+    if (order.status !== 'cart') {
+      throw new OrderError('not_allowed', 'Ese pedido ya no se puede confirmar; armá uno nuevo');
+    }
+    const cart = await checkout(trx, scope);
+    if (cart.orderId !== order.id) throw new OrderError('not_found', 'No encontré ese pedido');
+    const branchId = order.branch_id as string;
+
+    // Todos los saldos de los productos del pedido, bloqueados de una vez y en orden de id
+    // (el mismo orden que usa el servicio de inventario: no se traban entre sí).
+    const ids = cart.lines.map((l) => l.productId);
+    const balances = await trx
+      .selectFrom('stock_balances as s')
+      .innerJoin('locations as l', 'l.id', 's.location_id')
+      .leftJoin('lots', 'lots.id', 's.lot_id')
+      .select([
+        's.id',
+        's.product_id as productId',
+        'lots.expires_on as expiresOn',
+        sql<string>`s.on_hand - s.reserved`.as('available'),
+      ])
+      .where('s.tenant_id', '=', scope.tenantId)
+      .where('s.branch_id', '=', branchId)
+      .where('s.product_id', 'in', ids)
+      .where('l.kind', 'in', SELLABLE_KINDS)
+      .where('l.is_active', '=', true)
+      .orderBy('s.id')
+      .forUpdate('s')
+      .execute();
+
+    const today = now.toISOString().slice(0, 10);
+    for (const line of cart.lines) {
+      const lots = balances
+        .filter((b) => b.productId === line.productId)
+        .map((b) => ({
+          lotId: b.id,
+          expiresOn: b.expiresOn ? new Date(b.expiresOn).toISOString().slice(0, 10) : null,
+          availableMilli: toMilli(b.available),
+        }));
+      const wanted = toMilli(line.quantity);
+      const { allocations, missingMilli } = allocateFefo(lots, wanted, today);
+      if (missingMilli > 0) {
+        throw new OrderError(
+          'insufficient',
+          `De ${line.name} hay ${fromMilli(wanted - missingMilli).replace(/\.?0+$/, '')} disponibles`,
+        );
+      }
+      for (const a of allocations) {
+        const qty = fromMilli(a.quantityMilli);
+        await trx
+          .insertInto('stock_reservations')
+          .values({
+            tenant_id: scope.tenantId,
+            order_id: order.id,
+            balance_id: a.lotId,
+            product_id: line.productId,
+            quantity: qty,
+          })
+          .execute();
+        await trx
+          .updateTable('stock_balances')
+          .set({ reserved: sql`reserved + ${qty}::numeric`, updated_at: now })
+          .where('id', '=', a.lotId)
+          .execute();
+      }
+      await trx
+        .updateTable('order_lines')
+        .set({ unit_price: line.unitPrice })
+        .where('order_id', '=', order.id)
+        .where('product_id', '=', line.productId)
+        .execute();
+    }
+
+    const reservedUntil = new Date(now.getTime() + RESERVATION_HOURS * 3_600_000);
+    await trx
+      .updateTable('orders')
+      .set({
+        status: 'confirmed',
+        subtotal: cart.subtotal,
+        delivery_fee: cart.zone?.fee ?? 0,
+        total: cart.total,
+        reserved_until: reservedUntil,
+        confirmed_at: now,
+        updated_at: now,
+      })
+      .where('id', '=', order.id)
+      .execute();
+    return {
+      orderId: order.id,
+      number: order.number,
+      total: cart.total,
+      reservedUntil,
+      replayed: false,
+    };
+  });
+}
+
+/** Libera las reservas vigentes de un pedido (dentro de la transacción que lo bloqueó). */
+async function releaseReservations(
+  trx: Trx,
+  orderId: string,
+  reason: 'cancelled' | 'expired',
+  now: Date,
+): Promise<number> {
+  const rows = await trx
+    .updateTable('stock_reservations')
+    .set({ released_at: now, release_reason: reason })
+    .where('order_id', '=', orderId)
+    .where('released_at', 'is', null)
+    .returning(['balance_id', 'quantity'])
+    .execute();
+  for (const r of [...rows].sort((a, b) => a.balance_id.localeCompare(b.balance_id))) {
+    await trx
+      .updateTable('stock_balances')
+      .set({ reserved: sql`reserved - ${r.quantity}::numeric`, updated_at: now })
+      .where('id', '=', r.balance_id)
+      .execute();
+  }
+  return rows.length;
+}
+
+/** El cliente cancela su carrito o su pedido confirmado (todavía sin pagar). */
+export async function cancelOrder(db: Db, scope: CustomerScope, orderId: string, now = new Date()) {
+  return db.transaction().execute(async (trx) => {
+    const order = await trx
+      .selectFrom('orders')
+      .select(['id', 'status'])
+      .where('tenant_id', '=', scope.tenantId)
+      .where('customer_id', '=', scope.customerId)
+      .where('id', '=', orderId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!order) throw new OrderError('not_found', 'No encontré ese pedido');
+    if (order.status !== 'cart' && order.status !== 'confirmed') {
+      throw new OrderError('not_allowed', 'Ese pedido ya no se puede cancelar por acá');
+    }
+    await releaseReservations(trx, order.id, 'cancelled', now);
+    await trx
+      .updateTable('orders')
+      .set({ status: 'cancelled', closed_at: now, updated_at: now })
+      .where('id', '=', order.id)
+      .execute();
+  });
+}
+
+/**
+ * Vence las reservas pasadas de hora, **una por una** (🧯 › Base de datos: cada pedido en su
+ * transacción con `for update`; si el cliente paga o cancela a la vez, bloquea la misma fila y
+ * acá se vuelve a mirar el estado antes de liberar).
+ */
+export async function expireReservations(db: Db, now = new Date(), batch = 100): Promise<number> {
+  const due = await db
+    .selectFrom('orders')
+    .select('id')
+    .where('status', '=', 'confirmed')
+    .where('reserved_until', '<', now)
+    .orderBy('reserved_until')
+    .limit(batch)
+    .execute();
+  let expired = 0;
+  for (const { id } of due) {
+    const done = await db.transaction().execute(async (trx) => {
+      const order = await trx
+        .selectFrom('orders')
+        .select(['id', 'status', 'reserved_until'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (
+        !order ||
+        order.status !== 'confirmed' ||
+        !order.reserved_until ||
+        order.reserved_until >= now
+      ) {
+        return false;
+      }
+      await releaseReservations(trx, order.id, 'expired', now);
+      await trx
+        .updateTable('orders')
+        .set({ status: 'expired', closed_at: now, updated_at: now })
+        .where('id', '=', order.id)
+        .execute();
+      return true;
+    });
+    if (done) expired += 1;
+  }
+  return expired;
+}
+
+export async function myOrders(db: Db, scope: CustomerScope, limit = 5) {
+  const rows = await db
+    .selectFrom('orders')
+    .select([
+      'id',
+      'number',
+      'status',
+      sql<number | null>`total::float8`.as('total'),
+      'reserved_until as reservedUntil',
+      'created_at as createdAt',
+    ])
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('status', '<>', 'cart')
+    .orderBy('created_at', 'desc')
+    .limit(limit)
+    .execute();
+  return rows as (Omit<(typeof rows)[number], 'status'> & { status: OrderStatus })[];
+}

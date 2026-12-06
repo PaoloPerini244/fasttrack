@@ -2,6 +2,7 @@ import { PgBoss } from 'pg-boss';
 import { loadDotenv, parseConfig, senderConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createLogger } from './logger.js';
+import { startOrderJobs } from './modules/orders/worker.js';
 import { startJobs } from './modules/reports/worker.js';
 import { createWhatsAppClient } from './modules/whatsapp/client.js';
 import { startWhatsAppJobs } from './modules/whatsapp/worker.js';
@@ -24,6 +25,7 @@ boss.on('error', (error) => {
 
 await boss.start();
 await startJobs(boss, db, logger);
+await startOrderJobs(boss, db, logger);
 const sender = senderConfig(config);
 if (sender) {
   await startWhatsAppJobs(boss, {
