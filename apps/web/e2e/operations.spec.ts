@@ -60,7 +60,7 @@ test('recibe una orden escaneando y aprueba un conteo cíclico desde el celular'
   }
   await expect(dialog.getByLabel(`Recibido de Leche e2e ${suffix}`)).toHaveValue('2.000');
   await expect(dialog.getByLabel(`Lote de Leche e2e ${suffix}`)).toHaveValue(`L-${suffix}`);
-  await expectAccessible(page);
+  await expectAccessible(page, '.ant-modal-wrap');
   await dialog.getByRole('button', { name: 'Confirmar recepción' }).click();
   await expect(page.getByText('Recepción parcial guardada')).toBeVisible();
   await expect(page.getByText('Pendiente 1')).toBeVisible();

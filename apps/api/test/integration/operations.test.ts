@@ -4,7 +4,7 @@
 // del encargado. Corre en el CI (nunca contra Neon).
 import { pino } from 'pino';
 import request from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
 import { createApp } from '../../src/http/app.js';
@@ -25,6 +25,7 @@ let tenantId: string;
 let location: string;
 let supplier: string;
 let category: string;
+let branchId: string;
 let duenio: ReturnType<typeof request.agent>;
 let encargado: ReturnType<typeof request.agent>;
 let repositor: ReturnType<typeof request.agent>;
@@ -52,7 +53,8 @@ async function product(sku: string, opts: { tracks_lots?: boolean; tracks_expiry
     .insertInto('products')
     .values({
       tenant_id: tenantId,
-      sku: `${sku}-${run}`,
+      // Único por intento: el reintento de Vitest vuelve a crear los productos.
+      sku: `${sku}-${run}-${++n}`,
       name: `Producto ${sku}`,
       unit: 'unit',
       description: null,
@@ -102,6 +104,7 @@ beforeAll(async () => {
     .values({ tenant_id: tenantId, code: 'D', name: 'Central' })
     .returning('id')
     .executeTakeFirstOrThrow();
+  branchId = branch.id;
   location = (
     await owner
       .insertInto('locations')
@@ -208,6 +211,32 @@ describe('órdenes de compra', () => {
 });
 
 describe('inventario físico', () => {
+  // Cada conteo en su propia ubicación y categoría: lo que dejaron las compras (y los intentos
+  // anteriores) no entra en el teórico.
+  beforeEach(async () => {
+    const tag = `${run}-${++n}`;
+    location = (
+      await owner
+        .insertInto('locations')
+        .values({
+          tenant_id: tenantId,
+          branch_id: branchId,
+          code: `C${tag}`,
+          name: `Conteo ${tag}`,
+          kind: 'storage',
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id;
+    category = (
+      await owner
+        .insertInto('categories')
+        .values({ tenant_id: tenantId, name: `Conteo ${tag}`, parent_id: null })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+    ).id;
+  });
+
   it('es ciego, considera lo movido durante el conteo y aprueba dentro del umbral', async () => {
     const arroz = await product('ARROZ');
     const fideos = await product('FIDEOS');

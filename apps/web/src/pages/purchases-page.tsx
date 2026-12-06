@@ -25,6 +25,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { ScrollRegion } from '../components/scroll-region.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -343,28 +344,29 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               },
             ]}
           />
-          <Table
-            rowKey="id"
-            size="small"
-            pagination={false}
-            scroll={{ x: 560 }}
-            dataSource={data.lines}
-            columns={[
-              { title: 'Producto', dataIndex: 'productName' },
-              { title: 'Pedido', dataIndex: 'quantity', align: 'right', render: formatQty },
-              {
-                title: 'Recibido',
-                dataIndex: 'receivedQuantity',
-                align: 'right',
-                render: formatQty,
-              },
-              {
-                title: 'Diferencia',
-                key: 'diff',
-                render: (_, l) => <DifferenceTags line={l} closed={data.status === 'closed'} />,
-              },
-            ]}
-          />
+          <ScrollRegion label="Líneas de la orden" minWidth={560}>
+            <Table
+              rowKey="id"
+              size="small"
+              pagination={false}
+              dataSource={data.lines}
+              columns={[
+                { title: 'Producto', dataIndex: 'productName' },
+                { title: 'Pedido', dataIndex: 'quantity', align: 'right', render: formatQty },
+                {
+                  title: 'Recibido',
+                  dataIndex: 'receivedQuantity',
+                  align: 'right',
+                  render: formatQty,
+                },
+                {
+                  title: 'Diferencia',
+                  key: 'diff',
+                  render: (_, l) => <DifferenceTags line={l} closed={data.status === 'closed'} />,
+                },
+              ]}
+            />
+          </ScrollRegion>
           <Typography.Title level={5} style={{ margin: 0 }}>
             Recepciones
           </Typography.Title>

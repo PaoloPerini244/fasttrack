@@ -170,6 +170,7 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
           all
           allowClear
           placeholder="Todas las ubicaciones"
+          aria-label="Ubicación"
           style={{ minWidth: 220 }}
           value={locationId}
           onChange={(v) => {
@@ -344,6 +345,7 @@ function KardexTab({
         <div style={{ minWidth: 300, flex: '0 1 420px' }}>
           <ProductPicker
             id="kardex-producto"
+            aria-label="Producto"
             value={product?.value}
             initial={product}
             onChange={(value, label) => {
@@ -355,6 +357,7 @@ function KardexTab({
           all
           allowClear
           placeholder="Todas las ubicaciones"
+          aria-label="Ubicación"
           style={{ minWidth: 220 }}
           value={locationId}
           onChange={setLocationId}

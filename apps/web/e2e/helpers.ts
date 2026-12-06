@@ -21,11 +21,14 @@ export async function logout(page: Page) {
   await expect(page).toHaveURL(/\/entrar$/);
 }
 
-/** Sin violaciones WCAG 2 A/AA según axe. */
-export async function expectAccessible(page: Page) {
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
-    .analyze();
+/**
+ * Sin violaciones WCAG 2 A/AA según axe. Con un modal o un panel abierto, `include` limita el
+ * análisis a ese selector: lo de atrás queda tapado por la máscara (inactivo) y su contraste no
+ * cuenta.
+ */
+export async function expectAccessible(page: Page, include?: string) {
+  const builder = new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
+  const { violations } = await (include ? builder.include(include) : builder).analyze();
   expect(
     violations.map(
       (v) =>

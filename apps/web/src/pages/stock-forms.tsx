@@ -25,11 +25,13 @@ export function ProductPicker({
   onChange,
   initial,
   id,
+  'aria-label': ariaLabel,
 }: {
   value?: string | undefined;
   onChange?: (value: string | undefined, label?: string) => void;
   initial?: { value: string; label: string } | undefined;
   id?: string;
+  'aria-label'?: string;
 }) {
   const [q, setQ] = useState('');
   const products = useProducts({ q, pageSize: 20 });
@@ -41,6 +43,7 @@ export function ProductPicker({
   return (
     <Select
       {...(id !== undefined && { id })}
+      {...(ariaLabel !== undefined && { 'aria-label': ariaLabel })}
       value={value}
       allowClear
       placeholder="Buscá por nombre o código"
@@ -67,6 +70,7 @@ export function LocationSelect({
   id?: string;
   allowClear?: boolean;
   placeholder?: string;
+  'aria-label'?: string;
   style?: React.CSSProperties;
 }) {
   const locations = useStockLocations();

@@ -26,6 +26,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { ScrollRegion } from '../components/scroll-region.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan, useMe } from '../api/auth.js';
@@ -511,50 +512,51 @@ function ReviewTable({ count }: { count: Count }) {
           value={formatMoney(count.totalDifferenceValue ?? '0')}
         />
       )}
-      <Table
-        rowKey="productId"
-        size="small"
-        pagination={false}
-        scroll={{ x: 520 }}
-        dataSource={count.lines}
-        columns={[
-          { title: 'Producto', dataIndex: 'productName' },
-          ...(visible
-            ? [
-                {
-                  title: 'Teórico',
-                  dataIndex: 'expected',
-                  align: 'right' as const,
-                  render: formatQty,
-                },
-              ]
-            : []),
-          {
-            title: 'Contado',
-            key: 'final',
-            align: 'right',
-            render: (_, l) => formatQty(l.recount ?? l.counted),
-          },
-          ...(visible
-            ? [
-                {
-                  title: 'Diferencia',
-                  key: 'diff',
-                  align: 'right' as const,
-                  render: (_: unknown, l: Count['lines'][number]) => {
-                    const d = Number(l.difference);
-                    return (
-                      <Tag color={d === 0 ? 'success' : d < 0 ? 'error' : 'warning'}>
-                        {d > 0 ? '+' : ''}
-                        {formatQty(l.difference)} · {formatMoney(l.differenceValue ?? '0')}
-                      </Tag>
-                    );
+      <ScrollRegion label="Líneas del conteo" minWidth={520}>
+        <Table
+          rowKey="productId"
+          size="small"
+          pagination={false}
+          dataSource={count.lines}
+          columns={[
+            { title: 'Producto', dataIndex: 'productName' },
+            ...(visible
+              ? [
+                  {
+                    title: 'Teórico',
+                    dataIndex: 'expected',
+                    align: 'right' as const,
+                    render: formatQty,
                   },
-                },
-              ]
-            : []),
-        ]}
-      />
+                ]
+              : []),
+            {
+              title: 'Contado',
+              key: 'final',
+              align: 'right',
+              render: (_, l) => formatQty(l.recount ?? l.counted),
+            },
+            ...(visible
+              ? [
+                  {
+                    title: 'Diferencia',
+                    key: 'diff',
+                    align: 'right' as const,
+                    render: (_: unknown, l: Count['lines'][number]) => {
+                      const d = Number(l.difference);
+                      return (
+                        <Tag color={d === 0 ? 'success' : d < 0 ? 'error' : 'warning'}>
+                          {d > 0 ? '+' : ''}
+                          {formatQty(l.difference)} · {formatMoney(l.differenceValue ?? '0')}
+                        </Tag>
+                      );
+                    },
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </ScrollRegion>
     </Flex>
   );
 }
