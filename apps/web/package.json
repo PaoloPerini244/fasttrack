@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@ant-design/icons": "^6.3.4",
+    "@ant-design/plots": "^2.6.8",
     "@fasttrack/shared": "workspace:*",
     "@tanstack/react-query": "^5.108.5",
     "@zxing/browser": "^0.2.1",

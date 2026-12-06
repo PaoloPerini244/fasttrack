@@ -76,7 +76,13 @@ export function PurchasesPage() {
             options={PURCHASE_STATUSES.map((s) => ({ value: s, label: PURCHASE_STATUS_LABELS[s] }))}
           />
           {canReceive && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => { setCreating(true); }}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
               Nueva orden
             </Button>
           )}
@@ -87,14 +93,25 @@ export function PurchasesPage() {
         loading={orders.isLoading}
         dataSource={orders.data ?? []}
         scroll={{ x: 640 }}
-        onRow={(o) => ({ onClick: () => { setOpenId(o.id); }, style: { cursor: 'pointer' } })}
+        onRow={(o) => ({
+          onClick: () => {
+            setOpenId(o.id);
+          },
+          style: { cursor: 'pointer' },
+        })}
         locale={{ emptyText: <Empty description="Todavía no hay órdenes de compra" /> }}
         columns={[
           {
             title: 'Orden',
             dataIndex: 'number',
             render: (n: number, o) => (
-              <Typography.Link onClick={() => { setOpenId(o.id); }}>{orderLabel(n)}</Typography.Link>
+              <Typography.Link
+                onClick={() => {
+                  setOpenId(o.id);
+                }}
+              >
+                {orderLabel(n)}
+              </Typography.Link>
             ),
           },
           { title: 'Proveedor', dataIndex: 'supplierName' },
@@ -122,7 +139,14 @@ export function PurchasesPage() {
           }}
         />
       )}
-      {openId && <OrderDrawer id={openId} onClose={() => { setOpenId(null); }} />}
+      {openId && (
+        <OrderDrawer
+          id={openId}
+          onClose={() => {
+            setOpenId(null);
+          }}
+        />
+      )}
     </Flex>
   );
 }
@@ -156,8 +180,12 @@ function NewOrderModal({ onClose }: { onClose: (id?: string) => void }) {
       cancelText="Cancelar"
       width={720}
       confirmLoading={create.isPending}
-      onOk={() => { form.submit(); }}
-      onCancel={() => { onClose(); }}
+      onOk={() => {
+        form.submit();
+      }}
+      onCancel={() => {
+        onClose();
+      }}
       destroyOnHidden
     >
       <Form
@@ -212,13 +240,21 @@ function NewOrderModal({ onClose }: { onClose: (id?: string) => void }) {
                       type="text"
                       icon={<MinusCircleOutlined />}
                       aria-label="Quitar línea"
-                      onClick={() => { remove(field.name); }}
+                      onClick={() => {
+                        remove(field.name);
+                      }}
                       style={{ marginTop: 30 }}
                     />
                   )}
                 </Flex>
               ))}
-              <Button type="dashed" icon={<PlusOutlined />} onClick={() => { add(); }}>
+              <Button
+                type="dashed"
+                icon={<PlusOutlined />}
+                onClick={() => {
+                  add();
+                }}
+              >
                 Agregar producto
               </Button>
             </Flex>
@@ -269,7 +305,12 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       extra={
         canReceive &&
         receivable && (
-          <Button type="primary" onClick={() => { setReceiving(true); }}>
+          <Button
+            type="primary"
+            onClick={() => {
+              setReceiving(true);
+            }}
+          >
             Recibir
           </Button>
         )
@@ -357,7 +398,14 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
           )}
         </Flex>
       )}
-      {receiving && data && <ReceiveModal order={data} onClose={() => { setReceiving(false); }} />}
+      {receiving && data && (
+        <ReceiveModal
+          order={data}
+          onClose={() => {
+            setReceiving(false);
+          }}
+        />
+      )}
     </Drawer>
   );
 }
@@ -431,7 +479,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
   const receive = useReceiveOrder(order.id);
   const isPhone = useIsPhone();
   const { message } = App.useApp();
-  const update = (rowKey: string, patch: Partial<ReceiveRow>) => { setRows((rs) => rs.map((r) => (r.key === rowKey ? { ...r, ...patch } : r))); };
+  const update = (rowKey: string, patch: Partial<ReceiveRow>) => {
+    setRows((rs) => rs.map((r) => (r.key === rowKey ? { ...r, ...patch } : r)));
+  };
 
   const onScan = async (code: string) => {
     try {
@@ -545,7 +595,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
                     min={0}
                     precision={3}
                     value={r.quantity}
-                    onChange={(v) => { update(r.key, { quantity: v ?? 0 }); }}
+                    onChange={(v) => {
+                      update(r.key, { quantity: v ?? 0 });
+                    }}
                   />
                 </Field>
                 <Field label="Dañado">
@@ -554,7 +606,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
                     min={0}
                     precision={3}
                     value={r.damaged}
-                    onChange={(v) => { update(r.key, { damaged: v ?? 0 }); }}
+                    onChange={(v) => {
+                      update(r.key, { damaged: v ?? 0 });
+                    }}
                   />
                 </Field>
                 {!r.orderLineId && (
@@ -564,7 +618,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
                       min={0}
                       precision={2}
                       value={r.unitCost}
-                      onChange={(v) => { update(r.key, { unitCost: v }); }}
+                      onChange={(v) => {
+                        update(r.key, { unitCost: v });
+                      }}
                     />
                   </Field>
                 )}
@@ -576,7 +632,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
                         value={r.lotCode}
                         maxLength={60}
                         style={{ width: 140 }}
-                        onChange={(e) => { update(r.key, { lotCode: e.target.value.trim() }); }}
+                        onChange={(e) => {
+                          update(r.key, { lotCode: e.target.value.trim() });
+                        }}
                       />
                     </Field>
                     <Field label="Vencimiento">
@@ -585,8 +643,9 @@ function ReceiveModal({ order, onClose }: { order: PurchaseOrder; onClose: () =>
                         format="DD/MM/YYYY"
                         inputReadOnly={isPhone}
                         value={r.expiresOn ? dayjs(r.expiresOn) : null}
-                        onChange={(d) => { update(r.key, { expiresOn: d ? d.format('YYYY-MM-DD') : null }); }
-                        }
+                        onChange={(d) => {
+                          update(r.key, { expiresOn: d ? d.format('YYYY-MM-DD') : null });
+                        }}
                       />
                     </Field>
                   </>

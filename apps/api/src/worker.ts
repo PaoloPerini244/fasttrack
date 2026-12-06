@@ -1,0 +1,34 @@
+import { PgBoss } from 'pg-boss';
+import { loadDotenv, parseConfig } from './config/env.js';
+import { createDb } from './db/index.js';
+import { createLogger } from './logger.js';
+import { startJobs } from './modules/reports/worker.js';
+
+// Segundo proceso del monolito: trabajos programados con pg-boss (cola en Postgres, sin Redis).
+// Usa el rol de la API; el esquema `pgboss` lo crea la migración 0006.
+loadDotenv();
+const config = parseConfig(process.env);
+const logger = createLogger(config);
+const db = createDb(config.DATABASE_URL, 4);
+const boss = new PgBoss({
+  connectionString: config.DATABASE_URL,
+  schema: 'pgboss',
+  migrate: false,
+  max: 4,
+});
+boss.on('error', (error) => {
+  logger.error({ err: error }, 'pg-boss');
+});
+
+await boss.start();
+await startJobs(boss, db, logger);
+logger.info('Worker listo');
+
+async function shutdown(signal: string): Promise<void> {
+  logger.info({ signal }, 'Cerrando el worker');
+  await boss.stop({ timeout: 20_000 });
+  await db.destroy();
+  process.exit(0);
+}
+process.on('SIGINT', () => void shutdown('SIGINT'));
+process.on('SIGTERM', () => void shutdown('SIGTERM'));

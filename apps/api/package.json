@@ -7,11 +7,15 @@
     "predev": "tsx src/db/check-pending.ts",
     "dev": "tsx watch src/server.ts",
     "start": "tsx src/server.ts",
+    "worker": "tsx src/worker.ts",
+    "worker:dev": "tsx watch src/worker.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:seed": "tsx src/scripts/seed.ts",
+    "reports:sample": "tsx src/scripts/reportes-ejemplo.ts",
+    "jobs:run": "tsx src/scripts/correr-trabajos.ts",
     "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts"
   },
   "dependencies": {
@@ -20,6 +24,7 @@
     "express": "^5.3.0",
     "kysely": "^0.29.9",
     "pg": "^8.23.1",
+    "pg-boss": "^12.41.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "zod": "^4.6.7"

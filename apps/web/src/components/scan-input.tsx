@@ -64,7 +64,9 @@ async function startCamera(
       if (result) onCode(result.getText());
     },
   );
-  return () => { controls.stop(); };
+  return () => {
+    controls.stop();
+  };
 }
 
 function CameraScanner({
@@ -159,7 +161,9 @@ export function ScanInput({
         placeholder={placeholder}
         aria-label="Código a escanear"
         autoComplete="off"
-        onChange={(e) => { setValue(e.target.value); }}
+        onChange={(e) => {
+          setValue(e.target.value);
+        }}
         onPressEnter={() => {
           const code = value.trim();
           setValue('');
@@ -169,7 +173,9 @@ export function ScanInput({
       <Button
         icon={<CameraOutlined />}
         disabled={disabled}
-        onClick={() => { setCamera(true); }}
+        onClick={() => {
+          setCamera(true);
+        }}
         aria-label="Cámara"
       >
         Cámara

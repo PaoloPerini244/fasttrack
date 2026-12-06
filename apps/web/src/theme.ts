@@ -57,7 +57,13 @@ export function buildTheme(mode: ThemeMode): ThemeConfig {
       colorTextSecondary: muted,
       colorTextTertiary: muted,
       colorTextDescription: muted,
+      colorTextPlaceholder: muted,
       colorError: dark ? '#ff7875' : '#cf1322',
+      // Los Tag de estado escriben en su color sobre su fondo: el amarillo y el verde de antd no llegan a AA.
+      colorWarning: dark ? '#e8b339' : '#8a5300',
+      colorWarningBg: dark ? '#2b2111' : '#fffbe6',
+      colorSuccess: dark ? '#73d13d' : '#237804',
+      colorSuccessBg: dark ? '#162312' : '#f6ffed',
       // Los enlaces dentro de un texto se distinguen sin depender del color.
       linkDecoration: 'underline',
       fontFamily: FONT,

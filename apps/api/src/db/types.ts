@@ -12,6 +12,7 @@ export interface TenantsTable {
   count_recount_quantity: NumericDefault;
   count_recount_value: NumericDefault;
   manager_adjust_limit: NumericDefault;
+  alerts_checked_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }
@@ -380,6 +381,34 @@ export interface InventoryCountLinesTable {
   needs_recount: Generated<boolean>;
 }
 
+export interface StockDailySnapshotsTable {
+  tenant_id: string;
+  snapshot_date: string;
+  branch_id: string;
+  location_id: string;
+  product_id: string;
+  on_hand: Numeric;
+  value: Numeric;
+  created_at: CreatedAt;
+}
+
+export type StockAlertKind = 'below_min' | 'expiring' | 'expired';
+
+export interface StockAlertsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  kind: StockAlertKind;
+  branch_id: string;
+  product_id: string;
+  lot_id: string | null;
+  quantity: Numeric;
+  threshold: Numeric | null;
+  expires_on: string | null;
+  first_seen_at: ColumnType<Date, Date | undefined, Date>;
+  last_seen_at: ColumnType<Date, Date | undefined, Date>;
+  resolved_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+}
+
 export interface Database {
   tenants: TenantsTable;
   branches: BranchesTable;
@@ -411,4 +440,6 @@ export interface Database {
   receipt_lines: ReceiptLinesTable;
   inventory_counts: InventoryCountsTable;
   inventory_count_lines: InventoryCountLinesTable;
+  stock_daily_snapshots: StockDailySnapshotsTable;
+  stock_alerts: StockAlertsTable;
 }

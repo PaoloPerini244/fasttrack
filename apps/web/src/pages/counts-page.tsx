@@ -69,12 +69,23 @@ export function CountsPage() {
         </Typography.Title>
         <Flex gap="small" wrap>
           {isOwner && (
-            <Button icon={<SettingOutlined />} onClick={() => { setSettings(true); }}>
+            <Button
+              icon={<SettingOutlined />}
+              onClick={() => {
+                setSettings(true);
+              }}
+            >
               Umbrales
             </Button>
           )}
           {canApprove && (
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => { setStarting(true); }}>
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setStarting(true);
+              }}
+            >
               Nuevo conteo
             </Button>
           )}
@@ -85,14 +96,25 @@ export function CountsPage() {
         loading={counts.isLoading}
         dataSource={counts.data ?? []}
         scroll={{ x: 600 }}
-        onRow={(c) => ({ onClick: () => { setOpenId(c.id); }, style: { cursor: 'pointer' } })}
+        onRow={(c) => ({
+          onClick: () => {
+            setOpenId(c.id);
+          },
+          style: { cursor: 'pointer' },
+        })}
         locale={{ emptyText: <Empty description="Todavía no hay conteos" /> }}
         columns={[
           {
             title: 'Conteo',
             dataIndex: 'number',
             render: (n: number, c) => (
-              <Typography.Link onClick={() => { setOpenId(c.id); }}>{countLabel(n)}</Typography.Link>
+              <Typography.Link
+                onClick={() => {
+                  setOpenId(c.id);
+                }}
+              >
+                {countLabel(n)}
+              </Typography.Link>
             ),
           },
           { title: 'Ubicación', dataIndex: 'locationName' },
@@ -121,8 +143,21 @@ export function CountsPage() {
           }}
         />
       )}
-      {settings && <SettingsModal onClose={() => { setSettings(false); }} />}
-      {openId && <CountDrawer id={openId} onClose={() => { setOpenId(null); }} />}
+      {settings && (
+        <SettingsModal
+          onClose={() => {
+            setSettings(false);
+          }}
+        />
+      )}
+      {openId && (
+        <CountDrawer
+          id={openId}
+          onClose={() => {
+            setOpenId(null);
+          }}
+        />
+      )}
     </Flex>
   );
 }
@@ -156,8 +191,12 @@ function StartCountModal({ onClose }: { onClose: (id?: string) => void }) {
       okText="Iniciar conteo"
       cancelText="Cancelar"
       confirmLoading={start.isPending}
-      onOk={() => { form.submit(); }}
-      onCancel={() => { onClose(); }}
+      onOk={() => {
+        form.submit();
+      }}
+      onCancel={() => {
+        onClose();
+      }}
       destroyOnHidden
     >
       <Form
@@ -216,7 +255,9 @@ function SettingsModal({ onClose }: { onClose: () => void }) {
       cancelText="Cancelar"
       loading={settings.isLoading}
       confirmLoading={save.isPending}
-      onOk={() => { form.submit(); }}
+      onOk={() => {
+        form.submit();
+      }}
       onCancel={onClose}
       destroyOnHidden
     >

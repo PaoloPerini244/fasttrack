@@ -7,7 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm --filter @fasttrack/api predev && concurrently -k -n api,web -c blue,magenta \"pnpm --filter @fasttrack/api dev\" \"pnpm --filter @fasttrack/web dev\"",
+    "dev": "pnpm --filter @fasttrack/api predev && concurrently -k -n api,worker,web -c blue,yellow,magenta \"pnpm --filter @fasttrack/api dev\" \"pnpm --filter @fasttrack/api worker:dev\" \"pnpm --filter @fasttrack/web dev\"",
     "lint": "eslint . && prettier --check .",
     "format": "prettier --write .",
     "typecheck": "pnpm -r typecheck",
@@ -16,6 +16,8 @@
     "e2e": "pnpm --filter @fasttrack/web e2e",
     "db:migrate": "pnpm --filter @fasttrack/api db:migrate",
     "db:seed": "pnpm --filter @fasttrack/api db:seed",
+    "reports:sample": "pnpm --filter @fasttrack/api reports:sample",
+    "jobs:run": "pnpm --filter @fasttrack/api jobs:run",
     "verificar": "bash scripts/verificar.sh"
   },
   "devDependencies": {

@@ -1,6 +1,6 @@
 import type { Permission } from '@fasttrack/shared';
 import { Alert, Flex, Spin } from 'antd';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { useMe } from './api/auth.js';
 import { AppShell } from './components/app-shell.js';
@@ -13,6 +13,9 @@ import { PurchasesPage } from './pages/purchases-page.js';
 import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
 import { UsersPage } from './pages/users-page.js';
+
+// Los gráficos (G2) pesan: el tablero se baja recién al entrar a Reportes.
+const ReportsPage = lazy(() => import('./pages/reports-page.js'));
 
 /** Panel con sesión: sin sesión, al login. */
 function PanelLayout() {
@@ -56,6 +59,16 @@ export const router = createBrowserRouter([
         element: (
           <Guard permission="stock.read">
             <StockPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'reportes',
+        element: (
+          <Guard permission="stock.read">
+            <Suspense fallback={<Spin description="Cargando reportes" />}>
+              <ReportsPage />
+            </Suspense>
           </Guard>
         ),
       },

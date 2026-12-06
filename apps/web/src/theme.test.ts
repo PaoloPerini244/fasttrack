@@ -25,6 +25,7 @@ describe.each<ThemeMode>(['light', 'dark'])('buildTheme(%s)', (mode) => {
       for (const fg of [
         t.colorText,
         t.colorTextSecondary,
+        t.colorTextPlaceholder,
         t.colorPrimary,
         t.colorLink,
         t.colorLinkHover,
@@ -32,6 +33,16 @@ describe.each<ThemeMode>(['light', 'dark'])('buildTheme(%s)', (mode) => {
       ]) {
         expect(contrast(fg, bg), `${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+  });
+
+  it('los Tag de estado llegan a AA sobre su fondo', () => {
+    for (const [fg, bg] of [
+      [t.colorWarning, t.colorWarningBg],
+      [t.colorError, t.colorErrorBg],
+      [t.colorSuccess, t.colorSuccessBg],
+    ] as const) {
+      expect(contrast(fg, bg), `${fg} sobre ${bg}`).toBeGreaterThanOrEqual(4.5);
     }
   });
 
