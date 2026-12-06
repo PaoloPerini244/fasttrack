@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Db } from '../../db/index.js';
 import { recordMovement } from '../inventory/service.js';
 
@@ -167,6 +168,19 @@ export async function createDemoStore(owner: Db, db: Db, slug: string): Promise<
     locationId: location.id,
     products,
     async customer(waId) {
+      // Como la ingesta: un mismo número es siempre el mismo cliente, con una sola conversación.
+      const existing = await db
+        .selectFrom('customers')
+        .innerJoin('conversations', (j) =>
+          j
+            .onRef('conversations.tenant_id', '=', 'customers.tenant_id')
+            .onRef('conversations.customer_id', '=', 'customers.id'),
+        )
+        .select(['customers.id as customerId', 'conversations.id as conversationId'])
+        .where('customers.tenant_id', '=', tenantId)
+        .where('customers.wa_id', '=', waId)
+        .executeTakeFirst();
+      if (existing) return existing;
       const customer = await db
         .insertInto('customers')
         .values({ tenant_id: tenantId, wa_id: waId, name: 'Cliente' })
@@ -182,7 +196,11 @@ export async function createDemoStore(owner: Db, db: Db, slug: string): Promise<
   };
 }
 
-/** Guarda un mensaje de la conversación como lo haría el canal (para que el bot vea el historial). */
+/**
+ * Guarda un mensaje de la conversación como lo haría el canal (para que el bot vea el historial).
+ * Respeta `messages_direction_fields`: los entrantes llevan un wamid (inventado, único) y los
+ * salientes, su propósito (`reply`).
+ */
 export async function storeMessage(
   db: Db,
   store: { tenantId: string },
@@ -197,6 +215,8 @@ export async function storeMessage(
       tenant_id: store.tenantId,
       conversation_id: conversationId,
       direction,
+      wamid: direction === 'in' ? `wamid.demo.${randomUUID()}` : null,
+      purpose: direction === 'out' ? 'reply' : null,
       kind: extra.kind ?? 'text',
       body,
       payload: JSON.stringify(extra.choice ? { type: 'interactive', choice: extra.choice } : {}),

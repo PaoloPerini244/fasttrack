@@ -162,7 +162,8 @@ export function createOAuthProvider(db: Db): OAuthServerProvider {
           redirect_uri: params.redirectUri,
           code_challenge: params.codeChallenge,
           state: params.state ?? null,
-          scopes: params.scopes ?? [MCP_SCOPE],
+          // El SDK manda [] cuando el cliente no pide `scope`: se otorga el único que hay.
+          scopes: params.scopes?.length ? params.scopes : [MCP_SCOPE],
           resource: params.resource?.href ?? null,
           expires_at: new Date(Date.now() + REQUEST_TTL_MS),
         })

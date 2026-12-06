@@ -19,8 +19,11 @@ test('importa el catálogo por CSV y encuentra por nombre mal escrito y por cód
   await expect(dialog.getByText('Archivo: catalogo-ejemplo.csv')).toBeVisible();
   await dialog.getByRole('button', { name: 'Importar' }).click();
   // Primera vez: 300 nuevos; si el reintento corre con la base ya cargada, 300 actualizados.
-  await expect(page.getByText(/Catálogo importado: \d+ nuevos/)).toBeVisible();
-  await expect(page.getByText('300 productos')).toBeVisible();
+  await expect(
+    page.getByText(/Catálogo importado: (300 nuevos, 0|0 nuevos, 300) actualizados/),
+  ).toBeVisible();
+  // El total no es exacto: los otros E2E corren en paralelo y crean productos en el mismo negocio.
+  await expect(page.getByText(/^\d{3,} productos$/)).toBeVisible();
 
   const search = page.getByLabel('Buscar por nombre o código');
   await search.fill('fernte branka');

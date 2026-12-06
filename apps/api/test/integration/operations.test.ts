@@ -190,7 +190,7 @@ describe('órdenes de compra', () => {
       .post(`/v1/purchases/orders/${id}/receipts`)
       .send({ idempotencyKey: key(), lines: [{ productId: yerba, quantity: 3 }] })
       .expect(201);
-    const closed = await encargado.post(`/v1/purchases/orders/${id}/close`).expect(200);
+    const closed = await encargado.post(`/v1/purchases/orders/${id}/close`).send({}).expect(200);
     expect(closed.body.status).toBe('closed');
     await encargado
       .post(`/v1/purchases/orders/${id}/receipts`)
@@ -244,7 +244,7 @@ describe('inventario físico', () => {
       .send({ productId: fideos, quantity: 8, mode: 'set' })
       .expect(200);
 
-    const submitted = await repositor.post(`/v1/counts/${id}/submit`).expect(200);
+    const submitted = await repositor.post(`/v1/counts/${id}/submit`).send({}).expect(200);
     expect(submitted.body.status).toBe('review');
     const review = await encargado.get(`/v1/counts/${id}`).expect(200);
     const byProduct = (p: string) =>
@@ -274,7 +274,7 @@ describe('inventario físico', () => {
       .post(`/v1/counts/${id}/entries`)
       .send({ productId: aceite, quantity: 10, mode: 'set' })
       .expect(200);
-    const first = await repositor.post(`/v1/counts/${id}/submit`).expect(200);
+    const first = await repositor.post(`/v1/counts/${id}/submit`).send({}).expect(200);
     expect(first.body.status).toBe('recount');
     const line = first.body.lines.find((l: { productId: string }) => l.productId === aceite);
     expect(line).toMatchObject({ needsRecount: true, expected: null });
@@ -283,7 +283,7 @@ describe('inventario físico', () => {
       .post(`/v1/counts/${id}/entries`)
       .send({ productId: aceite, quantity: 12, mode: 'set' })
       .expect(200);
-    await repositor.post(`/v1/counts/${id}/submit`).expect(200);
+    await repositor.post(`/v1/counts/${id}/submit`).send({}).expect(200);
     // Faltan 18 a 100 = 1800, más que el umbral del encargado (1000).
     const denied = await encargado
       .post(`/v1/counts/${id}/approve`)

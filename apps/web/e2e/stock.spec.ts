@@ -1,6 +1,6 @@
 // Hito 4 · Terminado cuando: el panel muestra stock y kardex.
 import { expect, test } from '@playwright/test';
-import { expectAccessible, login, OWNER } from './helpers.js';
+import { expectAccessible, login, OWNER, pickOption } from './helpers.js';
 
 test('registra un ingreso y lo muestra en saldos y en el kardex', async ({ page }) => {
   await login(page, OWNER.email, OWNER.password);
@@ -17,9 +17,9 @@ test('registra un ingreso y lo muestra en saldos y en el kardex', async ({ page 
   await page.getByRole('button', { name: 'Registrar movimiento' }).click();
   const dialog = page.getByRole('dialog', { name: 'Registrar movimiento' });
   await dialog.getByLabel('Ubicación').click();
-  await page.getByRole('option').first().click();
+  await pickOption(page);
   await dialog.getByLabel('Producto').fill(suffix);
-  await page.getByRole('option', { name: new RegExp(name) }).click();
+  await pickOption(page, name);
   await dialog.getByLabel('Cantidad').fill('12');
   await dialog.getByLabel('Costo unitario sin IVA').fill('100');
   await dialog.getByRole('button', { name: 'Registrar' }).click();

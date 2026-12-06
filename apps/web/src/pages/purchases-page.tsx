@@ -107,13 +107,16 @@ export function PurchasesPage() {
             title: 'Orden',
             dataIndex: 'number',
             render: (n: number, o) => (
-              <Typography.Link
+              // Botón y no enlace: abre el detalle sin navegar y se alcanza con el teclado.
+              <Button
+                type="link"
+                style={{ padding: 0, height: 'auto' }}
                 onClick={() => {
                   setOpenId(o.id);
                 }}
               >
                 {orderLabel(n)}
-              </Typography.Link>
+              </Button>
             ),
           },
           { title: 'Proveedor', dataIndex: 'supplierName' },

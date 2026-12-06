@@ -33,3 +33,14 @@ export async function expectAccessible(page: Page) {
     ),
   ).toEqual([]);
 }
+
+/**
+ * Elige una opción del Select de antd que está abierto. Los elementos con rol `option` son la
+ * lista oculta para lectores de pantalla (no se pueden clickear); se clickea la opción visible.
+ */
+export async function pickOption(page: Page, name?: string | RegExp) {
+  const items = page.locator(
+    '.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option',
+  );
+  await (name === undefined ? items : items.filter({ hasText: name })).first().click();
+}

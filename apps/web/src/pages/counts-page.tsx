@@ -108,13 +108,16 @@ export function CountsPage() {
             title: 'Conteo',
             dataIndex: 'number',
             render: (n: number, c) => (
-              <Typography.Link
+              // Botón y no enlace: abre el detalle sin navegar y se alcanza con el teclado.
+              <Button
+                type="link"
+                style={{ padding: 0, height: 'auto' }}
                 onClick={() => {
                   setOpenId(c.id);
                 }}
               >
                 {countLabel(n)}
-              </Typography.Link>
+              </Button>
             ),
           },
           { title: 'Ubicación', dataIndex: 'locationName' },

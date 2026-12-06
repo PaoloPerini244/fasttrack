@@ -135,7 +135,13 @@ describe('el dueño crea un repositor y este solo ve lo que su rol permite', () 
     ).toBe(409);
 
     const { agent: repo, res } = await login(clerkEmail);
-    expect(res.body.permissions).toEqual(['branches.read', 'stock.read', 'stock.scan']);
+    expect(res.body.permissions).toEqual([
+      'branches.read',
+      'catalog.read',
+      'stock.read',
+      'stock.scan',
+      'orders.read',
+    ]);
 
     // Usuarios: prohibido.
     expect((await repo.get('/v1/users')).status).toBe(403);

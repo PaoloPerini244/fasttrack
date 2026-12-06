@@ -49,7 +49,7 @@ test('recibe una orden escaneando y aprueba un conteo cíclico desde el celular'
 
   // Recepción: dos lecturas del GS1-128 (con lote y vencimiento) y una del EAN-13.
   await page.goto('/compras');
-  await page.getByRole('link', { name: label }).click();
+  await page.getByRole('button', { name: label }).click();
   await page.getByRole('button', { name: 'Recibir' }).click();
   const dialog = page.getByRole('dialog', { name: `Recibir ${label}` });
   const scan = dialog.getByLabel('Código a escanear');
@@ -73,7 +73,7 @@ test('recibe una orden escaneando y aprueba un conteo cíclico desde el celular'
   });
   const countName = `INV-${String(count.number).padStart(5, '0')}`;
   await page.goto('/conteos');
-  await page.getByRole('link', { name: countName }).click();
+  await page.getByRole('button', { name: countName }).click();
   const drawer = page.getByRole('dialog', { name: new RegExp(countName) });
   await drawer.getByLabel('Código a escanear').fill(ean);
   await drawer.getByLabel('Código a escanear').press('Enter');
