@@ -22,7 +22,7 @@
   },
   "observability": { "enabled": true },
   "vars": {
-    "API_ORIGIN": "https://fasttrack-api.onrender.com",
+    "API_ORIGIN": "https://fasttrack-api-64da.onrender.com",
     "WA_GRAPH_VERSION": "v27.0",
   },
   // Secretos (wrangler secret put; en local, .dev.vars): INTERNAL_SECRET, WA_APP_SECRET,

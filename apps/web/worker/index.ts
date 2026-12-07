@@ -20,7 +20,7 @@ import { neon } from '@neondatabase/serverless';
 
 export interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
-  /** https://fasttrack-api.onrender.com (sin barra final). */
+  /** https://fasttrack-api-64da.onrender.com (sin barra final). */
   API_ORIGIN: string;
   /** Mismo valor que INTERNAL_SECRET de la API. */
   INTERNAL_SECRET: string;
