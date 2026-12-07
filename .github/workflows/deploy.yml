@@ -19,14 +19,13 @@ jobs:
   deploy:
     name: Migraciones, API y Worker
     # Solo un CI exitoso de un push a main de este mismo repo (nunca un PR, aunque venga de un
-    # fork con una rama llamada main), o a mano desde main; y solo con producción configurada.
+    # fork con una rama llamada main), o a mano desde main.
     if: >-
-      vars.APP_URL != '' && (
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
       (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_repository.full_name == github.repository))
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
