@@ -1,5 +1,6 @@
 import {
   AuditOutlined,
+  CarryOutOutlined,
   ShoppingCartOutlined,
   ShoppingOutlined,
   AppstoreOutlined,
@@ -16,7 +17,9 @@ import {
 } from '@ant-design/icons';
 import { ROLE_LABELS, type Permission } from '@fasttrack/shared';
 import {
+  App,
   Avatar,
+  Badge,
   Button,
   Drawer,
   Dropdown,
@@ -29,13 +32,42 @@ import {
   theme,
   type MenuProps,
 } from 'antd';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe } from '../api/auth.js';
+import { useReservationsSummary } from '../api/reservations.js';
+import { isNewReservation, openCount } from '../pages/reservations-view.js';
 import { useThemeMode } from '../theme-mode.js';
 import type { ThemeMode } from '../theme.js';
 
 type MenuItems = NonNullable<MenuProps['items']>;
+
+/**
+ * Reservas abiertas para la insignia del menú (consulta cada 5 s con la pestaña visible) y aviso
+ * cuando el bot confirma una nueva. Devuelve cuántas hay abiertas.
+ */
+function useReservationAlerts(enabled: boolean): number {
+  const summary = useReservationsSummary(enabled).data;
+  const { notification } = App.useApp();
+  const navigate = useNavigate();
+  const last = useRef<Date | null | undefined>(undefined);
+  const current = summary?.lastConfirmedAt;
+  useEffect(() => {
+    if (current === undefined) return;
+    if (isNewReservation(last.current, current)) {
+      notification.info({
+        title: 'Nueva reserva',
+        description: 'El bot confirmó una reserva. Está en Reservados.',
+        placement: 'bottomRight',
+        onClick: () => {
+          void navigate('/reservados');
+        },
+      });
+    }
+    last.current = current;
+  }, [current, notification, navigate]);
+  return openCount(summary);
+}
 
 /** Secciones del panel y el permiso que pide cada una (sin permiso, para todos). */
 export const NAV: { key: string; label: string; icon: ReactNode; permission?: Permission }[] = [
@@ -44,6 +76,12 @@ export const NAV: { key: string; label: string; icon: ReactNode; permission?: Pe
   { key: '/stock', label: 'Stock', icon: <InboxOutlined />, permission: 'stock.read' },
   { key: '/reportes', label: 'Reportes', icon: <LineChartOutlined />, permission: 'stock.read' },
   { key: '/pedidos', label: 'Pedidos', icon: <ShoppingOutlined />, permission: 'orders.read' },
+  {
+    key: '/reservados',
+    label: 'Reservados',
+    icon: <CarryOutOutlined />,
+    permission: 'orders.read',
+  },
   { key: '/compras', label: 'Compras', icon: <ShoppingCartOutlined />, permission: 'stock.read' },
   { key: '/conteos', label: 'Inventario', icon: <AuditOutlined />, permission: 'stock.read' },
   { key: '/sucursales', label: 'Sucursales', icon: <ShopOutlined />, permission: 'branches.read' },
@@ -67,10 +105,23 @@ export function AppShell({
   const me = useMe().data;
   const navigate = useNavigate();
   const { pathname } = useLocation();
+  const reservations = useReservationAlerts(me?.permissions.includes('orders.read') ?? false);
 
   const items: MenuItems = (me ? NAV : [])
     .filter((n) => !n.permission || me?.permissions.includes(n.permission))
-    .map(({ key, label, icon }) => ({ key, label, icon }));
+    .map(({ key, label, icon }) => ({
+      key,
+      icon,
+      label:
+        key === '/reservados' && reservations > 0 ? (
+          <Flex justify="space-between" align="center" gap="small">
+            {label}
+            <Badge count={reservations} size="small" title="Reservas abiertas" />
+          </Flex>
+        ) : (
+          label
+        ),
+    }));
   const selectedKey = NAV.find((n) => n.key !== '/' && pathname.startsWith(n.key))?.key ?? '/';
   const menu = items.length > 0 && (
     <Menu

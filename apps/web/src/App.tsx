@@ -11,6 +11,7 @@ import { HomePage } from './pages/home-page.js';
 import { LoginPage } from './pages/login-page.js';
 import { CountsPage } from './pages/counts-page.js';
 import { OrdersPage } from './pages/orders-page.js';
+import { ReservationsPage } from './pages/reservations-page.js';
 import { PurchasesPage } from './pages/purchases-page.js';
 import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
@@ -80,6 +81,14 @@ export const router = createBrowserRouter([
         element: (
           <Guard permission="orders.read">
             <OrdersPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'reservados',
+        element: (
+          <Guard permission="orders.read">
+            <ReservationsPage />
           </Guard>
         ),
       },

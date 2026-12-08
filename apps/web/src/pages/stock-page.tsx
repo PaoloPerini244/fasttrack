@@ -18,6 +18,7 @@ import {
   type TableColumnsType,
 } from 'antd';
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { useCan } from '../api/auth.js';
 import { errorMessage } from '../api/client.js';
 import {
@@ -88,6 +89,7 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
     Boolean,
   );
   const balances = useBalances({ locationId, q, onlyWithStock, page, pageSize: 25 });
+  const canSeeReservations = useCan('orders.read');
 
   const columns: TableColumnsType<StockBalance> = [
     {
@@ -119,7 +121,23 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
         </Flex>
       ),
     },
-    { title: 'Reservado', dataIndex: 'reserved', align: 'right', render: formatQty },
+    {
+      title: 'Reservado',
+      dataIndex: 'reserved',
+      align: 'right',
+      // Lleva a Reservados con las reservas de ese producto.
+      render: (v: string, b) =>
+        canSeeReservations && Number(v) > 0 ? (
+          <Link
+            to={`/reservados?producto=${b.productId}`}
+            aria-label={`${formatQty(v)} reservado de ${b.productName}: ver reservas`}
+          >
+            {formatQty(v)}
+          </Link>
+        ) : (
+          formatQty(v)
+        ),
+    },
     { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
     { title: 'Costo prom.', dataIndex: 'avgCost', align: 'right', render: formatMoney },
     { title: 'Valor', dataIndex: 'value', align: 'right', render: formatMoney },
