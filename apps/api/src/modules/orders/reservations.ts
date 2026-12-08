@@ -9,9 +9,9 @@ import {
   OrderError,
   assertReservationDay,
   defaultBranchId,
-  paymentHoldUntil,
   reservationDeadline,
   reservationSettings,
+  rescheduleLocked,
   reserveLines,
 } from './service.js';
 
@@ -259,43 +259,14 @@ export async function extendReservation(
 ) {
   await db.transaction().execute(async (trx) => {
     const order = await lockOrder(trx, actor, orderId, 'confirmed', ['confirmed']);
-    const settings = await reservationSettings(trx, actor.tenantId);
-    await panel(() => {
-      assertReservationDay(scheduledFor, settings, now);
-    });
-    const expiring = await trx
-      .selectFrom('stock_reservations as r')
-      .innerJoin('stock_balances as b', 'b.id', 'r.balance_id')
-      .innerJoin('lots', 'lots.id', 'b.lot_id')
-      .select('r.id')
-      .where('r.order_id', '=', order.id)
-      .where('r.released_at', 'is', null)
-      .where('lots.expires_on', '<', scheduledFor)
-      .executeTakeFirst();
-    if (expiring) {
-      throw new AppError(
-        409,
-        'conflict',
-        'Un lote reservado vence antes de ese día: liberá la reserva y armá una nueva',
-      );
-    }
-    const reservedUntil =
-      order.fulfillment === 'pickup'
-        ? reservationDeadline({ fulfillment: 'pickup', scheduledFor }, settings, now)
-        : paymentHoldUntil(now, settings);
-    await trx
-      .updateTable('orders')
-      .set({ scheduled_for: scheduledFor, reserved_until: reservedUntil, updated_at: now })
-      .where('id', '=', order.id)
-      .execute();
-    // El aviso al cliente de un cambio de día lo arma el bot (Hito 12): acá queda registrado.
+    await panel(() => rescheduleLocked(trx, actor.tenantId, order, scheduledFor, now));
+    // La bandeja de avisos le manda el día nuevo al cliente (`orderUpdateText`).
     await recordOrderEvent(trx, {
       tenantId: actor.tenantId,
       orderId: order.id,
       status: 'confirmed',
       note: `Nuevo día: ${scheduledFor}`,
       userId: actor.userId,
-      notified: true,
     });
   });
 }
@@ -343,7 +314,6 @@ export async function reactivateReservation(
       status: 'confirmed',
       note: `Reactivada para ${scheduledFor}`,
       userId: actor.userId,
-      notified: true,
     });
   });
 }

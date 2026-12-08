@@ -3,7 +3,8 @@ import type { LlmClient } from './bot.js';
 
 // LLM falso y determinista para el CI y el E2E del chat web (sin clave de Anthropic): busca lo
 // que escribió el cliente, agrega 3 del primer producto (pasa el mínimo de la zona), guarda una
-// dirección en la primera zona y pide la confirmación. Nunca corre en producción (lo frena la config).
+// dirección en la primera zona y pide la confirmación; si el cliente dice «retiro», lo deja para
+// retirar el primer día posible. Nunca corre en producción (lo frena la config).
 
 const usage = {
   input_tokens: 0,
@@ -50,8 +51,17 @@ export function createFakeLlm(): LlmClient {
           params.tool_choice?.type === 'none'
             ? text('No encontré ese producto. ¿Probás con otro?')
             : toolUse([
-                ['buscar_productos', { texto: asked }],
+                [
+                  'buscar_productos',
+                  {
+                    texto: asked
+                      .replace(/^\[Hoy:[^\]]*\]\n/, '')
+                      .replace(/[,.]?\s*(?:(?:la|lo|para)\s+)?retir\w*/gi, '')
+                      .trim(),
+                  },
+                ],
                 ['datos_del_negocio', {}],
+                ['opciones_de_entrega', {}],
               ]),
         );
       }
@@ -60,8 +70,21 @@ export function createFakeLlm(): LlmClient {
       ) as Anthropic.ToolResultBlockParam[];
       const products = (parse(results[0]).productos ?? []) as { id: string }[];
       const zones = (parse(results[1]).zonas ?? []) as { nombre: string }[];
+      const days = (parse(results[2]).dias ?? []) as { fecha: string }[];
       if (!products[0] || !zones[0]) {
         return Promise.resolve(text('No encontré ese producto. ¿Probás con otro?'));
+      }
+      const said = params.messages.findLast(
+        (m) => m.role === 'user' && typeof m.content === 'string',
+      );
+      if (typeof said?.content === 'string' && /retir/i.test(said.content) && days[0]) {
+        return Promise.resolve(
+          toolUse([
+            ['agregar_al_carrito', { producto_id: products[0].id, cantidad: 1 }],
+            ['elegir_entrega', { modo: 'retiro', fecha: days[0].fecha, direccion: '' }],
+            ['pedir_confirmacion', {}],
+          ]),
+        );
       }
       return Promise.resolve(
         toolUse([

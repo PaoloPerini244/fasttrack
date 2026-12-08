@@ -86,11 +86,14 @@ export async function demoChat(
   }
 
   const kind = req.choice ? 'button_reply' : 'text';
-  const body = req.choice
-    ? req.choice.startsWith('confirmar:')
-      ? 'Confirmar'
-      : 'Cancelar'
-    : req.text;
+  // Lo que «dijo» el visitante al tocar el botón (queda en el historial como en WhatsApp).
+  const BUTTON_TEXT: Record<string, string> = {
+    confirmar: 'Confirmar',
+    cancelar: 'Cancelar',
+    dia: 'Sí, cambiar',
+    mantener: 'No, dejala',
+  };
+  const body = req.choice ? (BUTTON_TEXT[req.choice.split(':')[0] ?? ''] ?? 'Cancelar') : req.text;
   const inbound = await db
     .insertInto('messages')
     .values({

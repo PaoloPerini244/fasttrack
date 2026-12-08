@@ -524,6 +524,8 @@ export interface ConfirmedOrder {
   number: number;
   total: number;
   reservedUntil: Date;
+  fulfillment: FulfillmentMode;
+  scheduledFor: string | null;
   replayed: boolean;
 }
 
@@ -651,7 +653,17 @@ export async function confirmOrder(
   return db.transaction().execute(async (trx) => {
     const order = await trx
       .selectFrom('orders')
-      .select(['id', 'number', 'status', 'branch_id', 'zone_id', 'total', 'reserved_until'])
+      .select([
+        'id',
+        'number',
+        'status',
+        'branch_id',
+        'zone_id',
+        'total',
+        'reserved_until',
+        'fulfillment',
+        'scheduled_for',
+      ])
       .where('tenant_id', '=', scope.tenantId)
       .where('customer_id', '=', scope.customerId)
       .where('id', '=', orderId)
@@ -664,6 +676,8 @@ export async function confirmOrder(
         number: order.number,
         total: Number(order.total),
         reservedUntil: order.reserved_until,
+        fulfillment: order.fulfillment,
+        scheduledFor: order.scheduled_for,
         replayed: true,
       };
     }
@@ -708,6 +722,8 @@ export async function confirmOrder(
       number: order.number,
       total: cart.total,
       reservedUntil,
+      fulfillment: cart.fulfillment,
+      scheduledFor: cart.scheduledFor,
       replayed: false,
     };
   });
@@ -747,6 +763,89 @@ export async function releaseReservations(
       .execute();
   }
   return rows.length;
+}
+
+/**
+ * Cambia el día de un pedido confirmado (dentro de la transacción que lo bloqueó): valida plazo
+ * y horario, que ningún lote reservado venza antes y recalcula el vencimiento. Lo usan el panel
+ * (Extender) y el botón del cliente.
+ */
+export async function rescheduleLocked(
+  trx: Trx,
+  tenantId: string,
+  order: { id: string; fulfillment: FulfillmentMode },
+  scheduledFor: string,
+  now: Date,
+): Promise<Date> {
+  const settings = await reservationSettings(trx, tenantId);
+  assertReservationDay(scheduledFor, settings, now);
+  const expiring = await trx
+    .selectFrom('stock_reservations as r')
+    .innerJoin('stock_balances as b', 'b.id', 'r.balance_id')
+    .innerJoin('lots', 'lots.id', 'b.lot_id')
+    .select('r.id')
+    .where('r.order_id', '=', order.id)
+    .where('r.released_at', 'is', null)
+    .where('lots.expires_on', '<', scheduledFor)
+    .executeTakeFirst();
+  if (expiring) {
+    throw new OrderError(
+      'not_allowed',
+      'Un producto reservado vence antes de ese día: cancelá la reserva y armá una nueva',
+    );
+  }
+  const reservedUntil =
+    order.fulfillment === 'pickup'
+      ? reservationDeadline({ fulfillment: 'pickup', scheduledFor }, settings, now)
+      : paymentHoldUntil(now, settings);
+  await trx
+    .updateTable('orders')
+    .set({ scheduled_for: scheduledFor, reserved_until: reservedUntil, updated_at: now })
+    .where('id', '=', order.id)
+    .execute();
+  return reservedUntil;
+}
+
+/** Un pedido del cliente por su número (lo que ve en el chat; el modelo no ve ids). */
+export async function myOrderByNumber(db: Db | Trx, scope: CustomerScope, number: number) {
+  const order = await db
+    .selectFrom('orders')
+    .select(['id', 'number', 'status', 'fulfillment', 'scheduled_for'])
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('number', '=', number)
+    .executeTakeFirst();
+  if (!order) throw new OrderError('not_found', `No encontré el pedido #${number}`);
+  return order;
+}
+
+/** El cliente cambia el día de su reserva (botón «Sí, cambiar»; nunca el modelo solo). */
+export async function changeMyDay(
+  db: Db,
+  scope: CustomerScope,
+  orderId: string,
+  scheduledFor: string,
+  now = new Date(),
+): Promise<{ number: number; fulfillment: FulfillmentMode; reservedUntil: Date }> {
+  return db.transaction().execute(async (trx) => {
+    const order = await trx
+      .selectFrom('orders')
+      .select(['id', 'number', 'status', 'fulfillment'])
+      .where('tenant_id', '=', scope.tenantId)
+      .where('customer_id', '=', scope.customerId)
+      .where('id', '=', orderId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!order) throw new OrderError('not_found', 'No encontré ese pedido');
+    if (order.status !== 'confirmed') {
+      throw new OrderError(
+        'not_allowed',
+        'Ese pedido ya no se puede cambiar por acá; escribinos y lo vemos',
+      );
+    }
+    const reservedUntil = await rescheduleLocked(trx, scope.tenantId, order, scheduledFor, now);
+    return { number: order.number, fulfillment: order.fulfillment, reservedUntil };
+  });
 }
 
 /** El cliente cancela su carrito o su pedido confirmado (todavía sin pagar). */

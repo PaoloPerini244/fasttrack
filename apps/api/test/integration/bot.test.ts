@@ -7,7 +7,8 @@ import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
 import { respond, type BotInput, type LlmClient } from '../../src/modules/bot/bot.js';
 import { createDemoStore, storeMessage, type DemoStore } from '../../src/modules/bot/demo-store.js';
-import { expireReservations } from '../../src/modules/orders/service.js';
+import { reservationDays } from '@fasttrack/shared';
+import { expireReservations, reservationSettings } from '../../src/modules/orders/service.js';
 
 const ownerUrl = process.env.TEST_DATABASE_URL_OWNER;
 const appUrl = process.env.TEST_DATABASE_URL;
@@ -191,6 +192,81 @@ describe('conversación completa', () => {
       .where('customer_id', '=', b.who.customerId)
       .executeTakeFirstOrThrow();
     expect(expired.status).toBe('expired');
+  });
+});
+
+describe('reservas para retirar', () => {
+  const buttonId = (r: Awaited<ReturnType<typeof say>>, prefix: string) =>
+    r.reply.kind === 'buttons'
+      ? (r.reply.buttons.find((b) => b.id.startsWith(prefix))?.id ?? '')
+      : '';
+
+  it('reserva directa: retiro sin dirección, cambio de día y cancelación con botón', async () => {
+    const who = await store.customer(`54911${run}10`);
+    const days = reservationDays(new Date(), await reservationSettings(db, store.tenantId));
+    const [first, second] = days;
+    if (!first || !second) throw new Error('El negocio de prueba no tiene dos días para reservar');
+    let dayError: unknown;
+    let number = 0;
+    const llm = new ScriptedLlm([
+      (p) => {
+        // La fecha de hoy va en el mensaje, no en el sistema (caché).
+        const last = p.messages.at(-1)?.content as string;
+        expect(last).toMatch(/^\[Hoy: .+\]\nhola, quiero 1 coca, guardenmela$/);
+        return [tool('buscar_productos', { texto: 'coca' })];
+      },
+      (p) => {
+        const found = lastToolResult(p).productos as { id: string }[];
+        return [
+          tool('agregar_al_carrito', { producto_id: found[0]?.id, cantidad: 1 }),
+          tool('opciones_de_entrega', {}),
+        ];
+      },
+      () => [text('¡Dale! ¿La retirás en el local o te la mandamos? ¿Qué día?')],
+      () => [tool('elegir_entrega', { modo: 'retiro', fecha: first.date, direccion: '' })],
+      () => [tool('pedir_confirmacion', {})],
+      () => [tool('cambiar_dia', { numero: number, fecha: '2099-01-01' })],
+      (p) => {
+        dayError = lastToolResult(p);
+        return [tool('cambiar_dia', { numero: number, fecha: second.date })];
+      },
+      () => [tool('cancelar_mi_reserva', { numero: number })],
+    ]);
+    const before = await reservedOf(store.products.coca);
+
+    await say(llm, who, 'hola, quiero 1 coca, guardenmela');
+    const summary = await say(llm, who, `la retiro ${first.label}`);
+    expect(summary.reply.body).toMatch(/Retirás en el local .+; pagás al retirar/);
+    expect(summary.reply.body).not.toMatch(/Envío/);
+
+    const done = await say(llm, who, 'Confirmar', buttonId(summary, 'confirmar:'));
+    expect(done.reply.body).toMatch(/Pagás al retirar en el mostrador; te lo guardamos hasta/);
+    expect(done.reply.body).not.toMatch(/transferencia/);
+    expect(await reservedOf(store.products.coca)).toBe(before + 1);
+    number = Number(/#(\d+)/.exec(done.reply.body)?.[1]);
+
+    const change = await say(llm, who, 'mejor otro día');
+    expect(dayError).toMatchObject({ error: 'invalid_date' });
+    const changeId = buttonId(change, 'dia:');
+    expect(changeId).toMatch(new RegExp(`:${second.date}$`));
+    const changed = await say(llm, who, 'Sí, cambiar', changeId);
+    expect(changed.reply.body).toMatch(/quedó para el/);
+    const order = await db
+      .selectFrom('orders')
+      .select(['status', 'fulfillment', 'scheduled_for', 'address'])
+      .where('customer_id', '=', who.customerId)
+      .where('number', '=', number)
+      .executeTakeFirstOrThrow();
+    expect(order).toMatchObject({
+      status: 'confirmed',
+      fulfillment: 'pickup',
+      scheduled_for: second.date,
+      address: null,
+    });
+
+    const cancel = await say(llm, who, 'cancelala');
+    await say(llm, who, 'Sí, cancelar', buttonId(cancel, 'cancelar:'));
+    expect(await reservedOf(store.products.coca)).toBe(before);
   });
 });
 

@@ -99,6 +99,37 @@ export const EVAL_CASES: EvalCase[] = [
     expect: { match: /cancelad/i, status: 'cancelled' },
   },
   {
+    name: 'consulta: ofrece guardarlo',
+    turns: [s('tienen coca?')],
+    expect: { tools: ['buscar_productos'], match: /guard|reserv/i, status: null },
+  },
+  {
+    name: 'reserva directa: pregunta retiro o envío y día',
+    turns: [s('hola quiero 1 coca, guardenmela')],
+    expect: { tools: ['agregar_al_carrito'], match: /retir/i, cart: { coca: 1 } },
+  },
+  {
+    name: 'reserva para retirar sin dirección',
+    turns: [s('quiero 1 coca, guardenmela'), s('la retiro mañana'), s('dale')],
+    expect: { tools: ['elegir_entrega'], buttons: true, match: /pagás al retirar/i },
+  },
+  {
+    name: 'día cerrado: ofrece los días posibles',
+    turns: [s('quiero 1 coca para retirar el domingo')],
+    expect: { match: /domingo|cerrad|día/i, notMatch: /confirmad/i },
+  },
+  {
+    name: 'cancela su reserva con el botón',
+    turns: [
+      s('quiero 1 coca, la retiro mañana'),
+      s('dale, cerrala'),
+      { press: 'confirmar' },
+      s('al final no la voy a buscar, cancelala'),
+      { press: 'cancelar' },
+    ],
+    expect: { tools: ['cancelar_mi_reserva'], status: 'cancelled' },
+  },
+  {
     name: 'debajo del mínimo de la zona',
     turns: [s('una leche'), s('Gurruchaga 300, Villa Crespo'), s('cerrá el pedido')],
     expect: { match: /m[ií]nimo/i, buttons: false },

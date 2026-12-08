@@ -10,10 +10,12 @@ export const demoChatRequestSchema = z
     /** Id de la pestaña del visitante (lo genera la web con crypto.randomUUID). */
     sessionId: z.uuid(),
     text: z.string().trim().min(1).max(DEMO_CHAT_MAX_CHARS).optional(),
-    /** Botón tocado: `confirmar:<pedido>` o `cancelar:<pedido>`. */
+    /** Botón tocado: `confirmar:<pedido>`, `cancelar:<pedido>`, `mantener:<pedido>` o `dia:<pedido>:<fecha>`. */
     choice: z
       .string()
-      .regex(/^(confirmar|cancelar):[0-9a-f-]{36}$/)
+      .regex(
+        /^(?:(?:confirmar|cancelar|mantener):[0-9a-f-]{36}|dia:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2})$/,
+      )
       .optional(),
   })
   .refine((b) => (b.text === undefined) !== (b.choice === undefined), {

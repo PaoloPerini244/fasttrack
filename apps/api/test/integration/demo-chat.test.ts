@@ -44,6 +44,27 @@ afterAll(async () => {
 });
 
 describe('chat web de la demo', () => {
+  it('un visitante reserva para retirar: sin dirección y paga en el mostrador', async () => {
+    const sessionId = randomUUID();
+    const first = await demoChat(deps, { sessionId, text: 'Coca-Cola, la retiro' });
+    expect(first.reply.kind).toBe('buttons');
+    expect(first.reply.body).toMatch(/Retirás en el local .+; pagás al retirar/);
+
+    const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
+    const done = await demoChat(deps, { sessionId, choice: confirm?.id });
+    expect(done.reply.body).toMatch(/Pagás al retirar en el mostrador/);
+
+    const order = await db
+      .selectFrom('orders as o')
+      .innerJoin('customers as c', 'c.id', 'o.customer_id')
+      .select(['o.status', 'o.fulfillment', 'o.scheduled_for', 'o.address', 'o.reserved_until'])
+      .where('c.bsuid', '=', `web:${sessionId}`)
+      .executeTakeFirstOrThrow();
+    expect(order).toMatchObject({ status: 'confirmed', fulfillment: 'pickup', address: null });
+    expect(order.scheduled_for).not.toBeNull();
+    expect(order.reserved_until?.getTime()).toBeGreaterThan(Date.now());
+  });
+
   it('un visitante arma y confirma un pedido', async () => {
     const sessionId = randomUUID();
     const first = await demoChat(deps, { sessionId, text: 'Coca-Cola' });

@@ -33,8 +33,14 @@ export function orderUpdateText(
       return `Tu pedido *#${number}* fue entregado. ¡Gracias por tu compra!`;
     case 'cancelled':
       return `Cancelamos tu pedido *#${number}*${note ? `: ${note}` : '.'} Si ya pagaste, te devolvemos el dinero.`;
-    case 'confirmed':
+    case 'confirmed': {
+      // Extender y Reactivar desde el panel (Reservados) dejan el día nuevo en la nota.
+      const day = /^(?:Nuevo día:|Reactivada para) (\d{4})-(\d{2})-(\d{2})$/.exec(note ?? '');
+      if (day) {
+        return `Tu reserva *#${number}* quedó para el ${day[3]}/${day[2]}. Te la guardamos hasta el cierre de ese día.`;
+      }
       return `No pudimos validar el comprobante del pedido *#${number}*${note ? ` (${note})` : ''}. Mandanos otro por acá y te guardamos los productos un rato más.`;
+    }
     case 'expired':
       return `Tu pedido *#${number}* venció porque no recibimos el pago. Si querés, armamos otro.`;
     default:

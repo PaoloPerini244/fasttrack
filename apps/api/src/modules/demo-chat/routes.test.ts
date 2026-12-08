@@ -31,6 +31,7 @@ describe('POST /v1/demo/chat', () => {
       { sessionId },
       { sessionId, text: 'hola', choice: `confirmar:${sessionId}` },
       { sessionId, choice: 'borrar:todo' },
+      { sessionId, choice: `dia:${sessionId}:mañana` },
       { sessionId, text: 'x'.repeat(501) },
     ];
     for (const body of bad) {

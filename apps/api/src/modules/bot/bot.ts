@@ -1,18 +1,25 @@
 import type Anthropic from '@anthropic-ai/sdk';
+import { localDate, reservationDays, type FulfillmentMode } from '@fasttrack/shared';
 import type { Db } from '../../db/index.js';
 import type { TraceStep } from '../../db/types.js';
 import {
+  assertReservationDay,
   cancelOrder,
+  changeMyDay,
   checkout,
   confirmOrder,
   findProducts,
   listZones,
+  myOrderByNumber,
   myOrders,
   OrderError,
+  reservationSettings,
   setAddress,
   setCartItem,
+  setFulfillment,
   viewCart,
   type CustomerScope,
+  type TenantReservationSettings,
 } from '../orders/service.js';
 import { BUSINESS_INFO, costUsd, SYSTEM_PROMPT, systemBlocks, TOOLS } from './prompt.js';
 
@@ -38,7 +45,7 @@ export interface BotInput extends CustomerScope {
   messageId: string;
   kind: string;
   body: string | null;
-  /** id del botón tocado (`confirmar:<pedido>` / `cancelar:<pedido>`). */
+  /** id del botón tocado (`confirmar:<pedido>`, `cancelar:<pedido>`, `dia:<pedido>:<fecha>`). */
   choice?: string | null;
 }
 
@@ -59,13 +66,27 @@ const MAX_INPUT_CHARS = 1000;
 const MAX_REPLY_CHARS = 1200;
 const MAX_TOKENS = 600;
 
+const DEFAULT_TZ = 'America/Argentina/Buenos_Aires';
 const fmtMoney = (n: number) => `$${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
-const fmtTime = (d: Date) =>
-  d.toLocaleTimeString('es-AR', {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone: 'America/Argentina/Buenos_Aires',
-  });
+const fmtTime = (d: Date, timeZone = DEFAULT_TZ) =>
+  d.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
+const weekday = (d: Date, timeZone: string) =>
+  d.toLocaleDateString('es-AR', { weekday: 'long', timeZone });
+/** «sábado 12/12» de un instante en la zona del negocio. */
+const fmtDate = (d: Date, timeZone = DEFAULT_TZ) => {
+  const [, mm, dd] = localDate(d, timeZone).split('-');
+  return `${weekday(d, timeZone)} ${dd}/${mm}`;
+};
+/** «sábado 12/12» de un `AAAA-MM-DD`. */
+export const fmtDay = (date: string) => fmtDate(new Date(`${date}T12:00:00Z`), 'UTC');
+
+/**
+ * La fecha y hora del local van en el mensaje del cliente, no en el sistema: si cambiara el
+ * sistema en cada llamada se perdería la caché (🧯 › Bot).
+ */
+export function todayLine(now: Date, timeZone = DEFAULT_TZ): string {
+  return `[Hoy: ${fmtDate(now, timeZone)}/${localDate(now, timeZone).slice(0, 4)}, ${fmtTime(now, timeZone)}]`;
+}
 
 // Caracteres de control e invisibles (ancho cero, cambios de dirección): se usan para esconder
 // instrucciones en el texto.
@@ -101,18 +122,57 @@ export function guardOutput(text: string): string {
   return trimmed.length > MAX_REPLY_CHARS ? `${trimmed.slice(0, MAX_REPLY_CHARS - 1)}…` : trimmed;
 }
 
-function summary(cart: Awaited<ReturnType<typeof checkout>>): string {
+/** Resumen que acompaña a los botones: con envío, zona y dirección; con retiro, el día y el pago. */
+export function summary(cart: Awaited<ReturnType<typeof checkout>>): string {
   const lines = cart.lines.map((l) => `- ${l.quantity} × ${l.name}: ${fmtMoney(l.lineTotal ?? 0)}`);
+  const day = cart.scheduledFor ? fmtDay(cart.scheduledFor) : null;
+  if (cart.fulfillment === 'pickup') {
+    return [
+      '*Resumen de la reserva*',
+      ...lines,
+      `*Total: ${fmtMoney(cart.total)}*`,
+      `Retirás en el local el ${day ?? ''}; pagás al retirar.`,
+      '¿Te lo guardamos?',
+    ].join('\n');
+  }
   return [
     '*Resumen del pedido*',
     ...lines,
     `Subtotal: ${fmtMoney(cart.subtotal)}`,
     `Envío (${cart.zone?.name ?? ''}): ${fmtMoney(cart.zone?.fee ?? 0)}`,
     `*Total: ${fmtMoney(cart.total)}*`,
-    `Entrega: ${cart.address ?? ''}`,
+    `Entrega: ${cart.address ?? ''}${day ? ` (${day})` : ''}`,
     '¿Lo confirmamos?',
   ].join('\n');
 }
+
+/** Respuesta al botón «Confirmar»: retiro → paga en el mostrador; envío → transferencia. */
+export function confirmedText(
+  order: {
+    number: number;
+    total: number;
+    reservedUntil: Date;
+    fulfillment: FulfillmentMode;
+    scheduledFor: string | null;
+  },
+  payTo: string,
+  timeZone = DEFAULT_TZ,
+): string {
+  if (order.fulfillment === 'pickup') {
+    const until = fmtDate(order.reservedUntil, timeZone);
+    return [
+      `¡Listo! Reserva *#${order.number}* confirmada por ${fmtMoney(order.total)}.`,
+      `Pagás al retirar en el mostrador; te lo guardamos hasta el ${until} a las ${fmtTime(order.reservedUntil, timeZone)}.`,
+    ].join('\n');
+  }
+  return [
+    `¡Listo! Pedido *#${order.number}* confirmado por ${fmtMoney(order.total)}${order.scheduledFor ? ` para el ${fmtDay(order.scheduledFor)}` : ''}.`,
+    `Te reservamos los productos hasta las ${fmtTime(order.reservedUntil, timeZone)}.`,
+    `Pagá por transferencia ${payTo} y mandá el comprobante (foto o PDF) por acá.`,
+  ].join('\n');
+}
+
+const MODES: Record<string, FulfillmentMode> = { retiro: 'pickup', envio: 'delivery' };
 
 // ── Herramientas: siempre con el cliente del webhook (`scope`), nunca con datos del mensaje ──
 
@@ -121,6 +181,8 @@ interface ToolContext {
   scope: CustomerScope;
   /** Lo deja pedir_confirmacion: la respuesta pasa a ser el resumen con botones. */
   confirmation?: BotReply;
+  now: Date;
+  settings: TenantReservationSettings;
 }
 
 async function runTool(
@@ -130,6 +192,7 @@ async function runTool(
 ): Promise<unknown> {
   const { db } = ctx.deps;
   const str = (k: string) => (typeof input[k] === 'string' ? input[k] : '');
+  const num = (k: string) => (typeof input[k] === 'number' ? input[k] : Number.NaN);
   switch (name) {
     case 'buscar_productos':
       return { productos: await findProducts(db, ctx.scope, str('texto')) };
@@ -146,8 +209,69 @@ async function runTool(
     }
     case 'guardar_direccion':
       return setAddress(db, ctx.scope, str('direccion'));
+    case 'opciones_de_entrega':
+      return {
+        dias: reservationDays(ctx.now, ctx.settings).map((d) => ({
+          fecha: d.date,
+          etiqueta: d.label,
+          horario: `${d.opensAt} a ${d.closesAt}`,
+        })),
+        retiro: 'Se paga al retirar en el mostrador; se guarda hasta el cierre de ese día.',
+        envio: 'Hace falta dirección con zona; se paga por transferencia al confirmar.',
+      };
+    case 'elegir_entrega': {
+      const mode = MODES[str('modo')];
+      if (!mode) throw new OrderError('not_allowed', 'El modo es «retiro» o «envio»');
+      const address = str('direccion').trim();
+      if (mode === 'delivery' && address) {
+        const saved = await setAddress(db, ctx.scope, address);
+        if (!saved.saved)
+          return { guardado: false, motivo: 'La dirección no cae en una zona', zonas: saved.zones };
+      }
+      const cart = await setFulfillment(db, ctx.scope, mode, str('fecha') || null, ctx.now);
+      return { guardado: true, ...withoutOrderId(cart) };
+    }
+    case 'cancelar_mi_reserva': {
+      const order = await myOrderByNumber(db, ctx.scope, num('numero'));
+      if (order.status !== 'confirmed') {
+        throw new OrderError(
+          'not_allowed',
+          `El pedido #${order.number} ya no se puede cancelar por acá; escribinos y lo vemos`,
+        );
+      }
+      ctx.confirmation = {
+        kind: 'buttons',
+        body: `¿Cancelamos la reserva *#${order.number}*? Los productos vuelven a la venta.`,
+        buttons: [
+          { id: `cancelar:${order.id}`, title: 'Sí, cancelar' },
+          { id: `mantener:${order.id}`, title: 'No, dejala' },
+        ],
+      };
+      return { enviado: true };
+    }
+    case 'cambiar_dia': {
+      const order = await myOrderByNumber(db, ctx.scope, num('numero'));
+      if (order.status !== 'confirmed') {
+        throw new OrderError(
+          'not_allowed',
+          `El pedido #${order.number} ya no se puede cambiar por acá; escribinos y lo vemos`,
+        );
+      }
+      const date = str('fecha');
+      assertReservationDay(date, ctx.settings, ctx.now);
+      const what = order.fulfillment === 'pickup' ? 'retirar' : 'recibir';
+      ctx.confirmation = {
+        kind: 'buttons',
+        body: `¿Pasamos la reserva *#${order.number}* para ${what} el ${fmtDay(date)}?`,
+        buttons: [
+          { id: `dia:${order.id}:${date}`, title: 'Sí, cambiar' },
+          { id: `mantener:${order.id}`, title: 'No, dejala' },
+        ],
+      };
+      return { enviado: true };
+    }
     case 'pedir_confirmacion': {
-      const cart = await checkout(db, ctx.scope);
+      const cart = await checkout(db, ctx.scope, ctx.now);
       ctx.confirmation = {
         kind: 'buttons',
         body: summary(cart),
@@ -181,16 +305,33 @@ async function handleChoice(
   input: BotInput,
   choice: string,
 ): Promise<BotReply | null> {
-  const match = /^(confirmar|cancelar):([0-9a-f-]{36})$/i.exec(choice);
+  const match =
+    /^(confirmar|cancelar|mantener|dia):([0-9a-f-]{36})(?::(\d{4}-\d{2}-\d{2}))?$/i.exec(choice);
   if (!match) return null;
-  const [, action, orderId] = match as unknown as [string, string, string];
+  const [, action, orderId, date] = match as unknown as [string, string, string, string?];
   const now = deps.now?.() ?? new Date();
   try {
+    if (action === 'mantener') {
+      return { kind: 'text', body: 'Perfecto, la dejamos como estaba.' };
+    }
+    if (action === 'dia') {
+      if (!date) return null;
+      const { timeZone } = await reservationSettings(deps.db, input.tenantId);
+      const order = await changeMyDay(deps.db, input, orderId, date, now);
+      const until =
+        order.fulfillment === 'pickup'
+          ? ` Te lo guardamos hasta las ${fmtTime(order.reservedUntil, timeZone)} de ese día.`
+          : '';
+      return {
+        kind: 'text',
+        body: `Listo, la reserva *#${order.number}* quedó para el ${fmtDay(date)}.${until}`,
+      };
+    }
     if (action === 'confirmar') {
       const order = await confirmOrder(deps.db, input, orderId, now);
       const business = await deps.db
         .selectFrom('tenants')
-        .select(['payment_alias', 'payment_cbu'])
+        .select(['payment_alias', 'payment_cbu', 'timezone'])
         .where('id', '=', input.tenantId)
         .executeTakeFirstOrThrow();
       const to = business.payment_alias
@@ -198,17 +339,13 @@ async function handleChoice(
         : business.payment_cbu
           ? `al CBU *${business.payment_cbu}*`
           : 'a la cuenta del negocio';
-      return {
-        kind: 'text',
-        body: [
-          `¡Listo! Pedido *#${order.number}* confirmado por ${fmtMoney(order.total)}.`,
-          `Te reservamos los productos hasta las ${fmtTime(order.reservedUntil)}.`,
-          `Pagá por transferencia ${to} y mandá el comprobante (foto o PDF) por acá.`,
-        ].join('\n'),
-      };
+      return { kind: 'text', body: confirmedText(order, to, business.timezone) };
     }
     await cancelOrder(deps.db, input, orderId, now);
-    return { kind: 'text', body: 'Pedido cancelado. Si querés, armamos otro.' };
+    return {
+      kind: 'text',
+      body: 'Pedido cancelado; los productos vuelven a la venta. Si querés, armamos otro.',
+    };
   } catch (error) {
     if (error instanceof OrderError) return { kind: 'text', body: error.message };
     throw error;
@@ -216,7 +353,7 @@ async function handleChoice(
 }
 
 /** Historial reciente de la conversación como turnos user/assistant (los seguidos se juntan). */
-async function history(db: Db, input: BotInput): Promise<Anthropic.MessageParam[]> {
+async function history(db: Db, input: BotInput, today: string): Promise<Anthropic.MessageParam[]> {
   const rows = await db
     .selectFrom('messages')
     .select(['id', 'direction', 'body', 'kind'])
@@ -241,6 +378,8 @@ async function history(db: Db, input: BotInput): Promise<Anthropic.MessageParam[
   if (turns.at(-1)?.role !== 'user') {
     turns.push({ role: 'user', content: sanitizeInput(input.body ?? '') || '(mensaje vacío)' });
   }
+  const last = turns.at(-1);
+  if (last) last.content = `${today}\n${last.content as string}`;
   return turns;
 }
 
@@ -269,11 +408,15 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
     };
   }
 
-  const messages = await history(deps.db, input);
+  const now = deps.now?.() ?? new Date();
+  const settings = await reservationSettings(deps.db, input.tenantId);
+  const messages = await history(deps.db, input, todayLine(now, settings.timeZone));
   trace.push({ step: 'bot_history', ms: at(), detail: String(messages.length) });
   const ctx: ToolContext = {
     deps,
     scope: { tenantId: input.tenantId, customerId: input.customerId },
+    now,
+    settings,
   };
   const maxRounds = deps.maxToolRounds ?? 2;
   const totals = {
@@ -343,7 +486,7 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
     }
     trace.push({ step: `tools_${rounds}`, ms: at(), detail: calls.map((c) => c.name).join(',') });
     messages.push({ role: 'user', content: results });
-    // Con el resumen ya armado, no hace falta otra vuelta: sale el mensaje con botones.
+    // Con el resumen o el botón ya armado, no hace falta otra vuelta: sale el mensaje con botones.
     if (ctx.confirmation) break;
   }
 

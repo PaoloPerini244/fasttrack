@@ -117,7 +117,7 @@ export function ChatPage() {
             {m.buttons.map((b) => (
               <Button
                 key={b.id}
-                type={b.id.startsWith('confirmar:') ? 'primary' : 'default'}
+                type={/^(confirmar|dia):/.test(b.id) ? 'primary' : 'default'}
                 onClick={() => {
                   send({ choice: b.id, title: b.title });
                 }}
