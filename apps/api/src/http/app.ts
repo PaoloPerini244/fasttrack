@@ -20,6 +20,7 @@ import type { DemoChatDeps } from '../modules/demo-chat/service.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { mcpRoutes } from '../modules/mcp/server.js';
 import { createMemoryStorage, type FileStorage } from '../modules/files/storage.js';
+import { reservationRoutes } from '../modules/orders/reservation-routes.js';
 import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
@@ -157,6 +158,7 @@ export function createApp({
   app.use('/v1/counts', countRoutes(db));
   app.use('/v1/reports', reportRoutes(db));
   app.use('/v1/orders', orderRoutes(db, storage));
+  app.use('/v1/reservations', reservationRoutes(db));
 
   app.use(notFound);
   app.use(errorHandler);

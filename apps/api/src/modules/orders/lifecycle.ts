@@ -4,7 +4,7 @@ import type { OrderStatus } from '../../db/types.js';
 import { AppError } from '../../http/errors.js';
 import type { FileStorage } from '../files/storage.js';
 import { recordMovement, type Actor, type Trx } from '../inventory/service.js';
-import { RESERVATION_HOURS, releaseReservations } from './service.js';
+import { paymentHoldUntil, releaseReservations, reservationSettings } from './service.js';
 
 // Ciclo del pedido desde el panel (💬 › Estados del pedido): aprobar o rechazar el comprobante,
 // preparar, despachar, entregar (la reserva se convierte en venta: movimientos `SALE`) y cancelar.
@@ -47,10 +47,16 @@ export async function recordOrderEvent(
 }
 
 /** Bloquea el pedido y comprueba que la transición sea válida (y la sucursal del usuario). */
-async function lockOrder(trx: Trx, actor: Actor, orderId: string, to: OrderStatus) {
+export async function lockOrder(
+  trx: Trx,
+  actor: Actor,
+  orderId: string,
+  to: OrderStatus,
+  from: readonly OrderStatus[] = FROM[to] ?? [],
+) {
   const order = await trx
     .selectFrom('orders')
-    .select(['id', 'number', 'status', 'branch_id'])
+    .select(['id', 'number', 'status', 'branch_id', 'fulfillment', 'scheduled_for'])
     .where('tenant_id', '=', actor.tenantId)
     .where('id', '=', orderId)
     .where('status', '<>', 'cart')
@@ -59,7 +65,7 @@ async function lockOrder(trx: Trx, actor: Actor, orderId: string, to: OrderStatu
   if (!order || (actor.branchId !== null && order.branch_id !== actor.branchId)) {
     throw new AppError(404, 'not_found', 'No existe el pedido');
   }
-  if (!FROM[to]?.includes(order.status)) {
+  if (!from.includes(order.status)) {
     throw new AppError(409, 'conflict', `El pedido está ${STATUS_LABEL[order.status]}`);
   }
   return order;
@@ -313,7 +319,7 @@ export async function rejectPayment(
       .where('status', '=', 'pending')
       .executeTakeFirst();
     if (pending) return;
-    const until = new Date(now.getTime() + RESERVATION_HOURS * 3600 * 1000);
+    const until = paymentHoldUntil(now, await reservationSettings(trx, actor.tenantId));
     await trx
       .updateTable('orders')
       .set({ status: 'confirmed', reserved_until: until, updated_at: now })
@@ -358,10 +364,15 @@ export async function advanceOrder(
  * ubicación) que primero libera esa reserva y después descuenta el stock del mismo lote. Con la
  * última ubicación, el pedido pasa a entregado. Si se corta a mitad, repetir completa lo que falta.
  */
-export async function deliverOrder(db: Db, actor: Actor, orderId: string) {
+export async function deliverOrder(
+  db: Db,
+  actor: Actor,
+  orderId: string,
+  from: readonly OrderStatus[] = FROM.delivered ?? [],
+) {
   const order = await db
     .transaction()
-    .execute((trx) => lockOrder(trx, actor, orderId, 'delivered'));
+    .execute((trx) => lockOrder(trx, actor, orderId, 'delivered', from));
   const reserved = await db
     .selectFrom('stock_reservations as r')
     .innerJoin('stock_balances as b', 'b.id', 'r.balance_id')
@@ -399,7 +410,7 @@ export async function deliverOrder(db: Db, actor: Actor, orderId: string) {
       },
       {
         before: async (trx) => {
-          await lockOrder(trx, actor, order.id, 'delivered');
+          await lockOrder(trx, actor, order.id, 'delivered', from);
           await releaseReservations(trx, order.id, 'delivered', new Date(), locationId);
         },
         within: async (trx) => {

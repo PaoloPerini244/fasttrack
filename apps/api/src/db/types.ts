@@ -15,6 +15,11 @@ export interface TenantsTable {
   receipt_price_tolerance: NumericDefault;
   payment_alias: string | null;
   payment_cbu: string | null;
+  timezone: Generated<string>;
+  reservation_max_days: Generated<number>;
+  pickup_grace_minutes: Generated<number>;
+  payment_hold_minutes: Generated<number>;
+  max_open_reservations: Generated<number>;
   alerts_checked_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
@@ -536,12 +541,25 @@ export interface DeliveryZonesTable {
   created_at: CreatedAt;
 }
 
+export type Fulfillment = 'pickup' | 'delivery';
+
+export interface BusinessHoursTable {
+  tenant_id: string;
+  weekday: number;
+  /** 'HH:MM:SS' */
+  opens_at: string;
+  closes_at: string;
+}
+
 export interface OrdersTable {
   id: Generated<string>;
   tenant_id: string;
   number: ColumnType<number, never, never>;
   customer_id: string;
   status: ColumnType<OrderStatus, OrderStatus | undefined, OrderStatus>;
+  fulfillment: ColumnType<Fulfillment, Fulfillment | undefined, Fulfillment>;
+  /** Día de retiro o entrega ('YYYY-MM-DD'). */
+  scheduled_for: ColumnType<string | null, string | null | undefined, string | null>;
   address: string | null;
   zone_id: string | null;
   branch_id: string | null;
@@ -570,6 +588,11 @@ export interface OrderLinesTable {
   product_id: string;
   quantity: ColumnType<string, string | number, string | number>;
   unit_price: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  delivered_quantity: ColumnType<
+    string | null,
+    string | number | null | undefined,
+    string | number | null
+  >;
 }
 
 export interface StockReservationsTable {
@@ -581,7 +604,7 @@ export interface StockReservationsTable {
   quantity: ColumnType<string, string | number, never>;
   created_at: CreatedAt;
   released_at: Date | null;
-  release_reason: 'cancelled' | 'expired' | 'delivered' | null;
+  release_reason: 'cancelled' | 'expired' | 'delivered' | 'partial_pickup' | null;
 }
 
 export interface LlmUsageTable {
@@ -674,6 +697,7 @@ export interface Database {
   messages: MessagesTable;
   delivery_zones: DeliveryZonesTable;
   orders: OrdersTable;
+  business_hours: BusinessHoursTable;
   order_lines: OrderLinesTable;
   stock_reservations: StockReservationsTable;
   llm_usage: LlmUsageTable;

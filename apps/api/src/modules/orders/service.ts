@@ -1,4 +1,15 @@
-import { allocateFefo, fromMilli, toMilli } from '@fasttrack/shared';
+import {
+  DEFAULT_WEEK_HOURS,
+  allocateFefo,
+  fromMilli,
+  localDate,
+  pickupDeadline,
+  reservationDays,
+  toMilli,
+  type FulfillmentMode,
+  type ReservationRules,
+  type WeekHours,
+} from '@fasttrack/shared';
 import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
 import type { OrderStatus } from '../../db/types.js';
@@ -26,6 +37,9 @@ export class OrderError extends Error {
       | 'empty_cart'
       | 'no_address'
       | 'below_minimum'
+      | 'no_date'
+      | 'invalid_date'
+      | 'too_many'
       | 'not_allowed',
     message: string,
   ) {
@@ -36,7 +50,6 @@ export class OrderError extends Error {
 
 /** Ubicaciones de las que se vende y entrega (no recepción ni cuarentena). */
 const SELLABLE_KINDS = ['storage', 'sales_floor'] as const;
-export const RESERVATION_HOURS = 2;
 const money = (n: number) => Math.round(n * 100) / 100;
 
 export async function defaultBranchId(db: Db | Trx, tenantId: string): Promise<string> {
@@ -53,6 +66,69 @@ export async function defaultBranchId(db: Db | Trx, tenantId: string): Promise<s
 }
 
 /** Disponible para vender en la sucursal (físico − reservado, sin lotes vencidos), en milésimas. */
+export interface TenantReservationSettings extends ReservationRules {
+  holdMinutes: number;
+  maxOpen: number;
+}
+
+/** Plazos y horario del negocio (sin horario cargado, el de por defecto). */
+export async function reservationSettings(
+  db: Db | Trx,
+  tenantId: string,
+): Promise<TenantReservationSettings> {
+  const [tenant, rows] = await Promise.all([
+    db
+      .selectFrom('tenants')
+      .select([
+        'timezone',
+        'reservation_max_days',
+        'pickup_grace_minutes',
+        'payment_hold_minutes',
+        'max_open_reservations',
+      ])
+      .where('id', '=', tenantId)
+      .executeTakeFirstOrThrow(),
+    db
+      .selectFrom('business_hours')
+      .select(['weekday', 'opens_at', 'closes_at'])
+      .where('tenant_id', '=', tenantId)
+      .execute(),
+  ]);
+  let hours: WeekHours = DEFAULT_WEEK_HOURS;
+  if (rows.length > 0) {
+    const week = Array.from({ length: 7 }, () => null) as WeekHours[number][];
+    for (const r of rows) {
+      week[r.weekday] = { opensAt: r.opens_at.slice(0, 5), closesAt: r.closes_at.slice(0, 5) };
+    }
+    hours = week;
+  }
+  return {
+    timeZone: tenant.timezone,
+    maxDays: tenant.reservation_max_days,
+    graceMinutes: tenant.pickup_grace_minutes,
+    hours,
+    holdMinutes: tenant.payment_hold_minutes,
+    maxOpen: tenant.max_open_reservations,
+  };
+}
+
+/** Hasta cuándo se guarda un pedido con envío que espera el comprobante. */
+export const paymentHoldUntil = (now: Date, settings: { holdMinutes: number }) =>
+  new Date(now.getTime() + settings.holdMinutes * 60_000);
+
+/** Valida el día elegido; si no sirve, el mensaje trae los días válidos para ofrecerlos. */
+export function assertReservationDay(date: string, settings: ReservationRules, now: Date): void {
+  const days = reservationDays(now, settings);
+  if (days.some((d) => d.date === date)) return;
+  const options = days.map((d) => d.label).join(', ');
+  throw new OrderError(
+    'invalid_date',
+    options
+      ? `Ese día no se puede (cerrado o fuera de plazo). Días posibles: ${options}`
+      : 'No hay días disponibles para reservar',
+  );
+}
+
 async function availability(
   db: Db | Trx,
   tenantId: string,
@@ -165,13 +241,24 @@ export interface CartView {
   subtotal: number;
   address: string | null;
   zone: { name: string; fee: number; minOrder: number } | null;
+  fulfillment: FulfillmentMode;
+  scheduledFor: string | null;
   total: number | null;
 }
 
 export async function viewCart(db: Db | Trx, scope: CustomerScope): Promise<CartView> {
   const cart = await openCart(db, scope);
   if (!cart) {
-    return { orderId: null, lines: [], subtotal: 0, address: null, zone: null, total: null };
+    return {
+      orderId: null,
+      lines: [],
+      subtotal: 0,
+      address: null,
+      zone: null,
+      fulfillment: 'delivery',
+      scheduledFor: null,
+      total: null,
+    };
   }
   const lines = await db
     .selectFrom('order_lines as ol')
@@ -217,7 +304,10 @@ export async function viewCart(db: Db | Trx, scope: CustomerScope): Promise<Cart
     subtotal,
     address: cart.address,
     zone: zone ?? null,
-    total: zone ? money(subtotal + zone.fee) : null,
+    fulfillment: cart.fulfillment,
+    scheduledFor: cart.scheduled_for,
+    // El retiro no lleva costo de envío: se paga lo que suman los productos.
+    total: cart.fulfillment === 'pickup' ? subtotal : zone ? money(subtotal + zone.fee) : null,
   };
 }
 
@@ -363,16 +453,55 @@ export async function setAddress(
   return { saved: true, zone: view(zone), zones: zones.map(view) };
 }
 
+/**
+ * Retiro o envío y el día. El retiro sale de la sucursal por defecto (o la del carrito); el
+ * envío necesita la dirección aparte (`setAddress`), que fija la sucursal de la zona.
+ */
+export async function setFulfillment(
+  db: Db,
+  scope: CustomerScope,
+  mode: FulfillmentMode,
+  scheduledFor: string | null,
+  now = new Date(),
+): Promise<CartView> {
+  if (mode === 'pickup' && !scheduledFor) {
+    throw new OrderError('no_date', 'Falta el día de retiro');
+  }
+  if (scheduledFor) {
+    assertReservationDay(scheduledFor, await reservationSettings(db, scope.tenantId), now);
+  }
+  await db
+    .insertInto('orders')
+    .values({ tenant_id: scope.tenantId, customer_id: scope.customerId })
+    .onConflict((oc) =>
+      oc.columns(['tenant_id', 'customer_id']).where('status', '=', 'cart').doNothing(),
+    )
+    .execute();
+  await db
+    .updateTable('orders')
+    .set({ fulfillment: mode, scheduled_for: scheduledFor, updated_at: now })
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('status', '=', 'cart')
+    .execute();
+  return viewCart(db, scope);
+}
+
 /** Lo que falta para poder pedir la confirmación (el resumen que acompaña al botón). */
 export async function checkout(
   db: Db | Trx,
   scope: CustomerScope,
+  now = new Date(),
 ): Promise<CartView & { orderId: string; total: number }> {
   const cart = await viewCart(db, scope);
   if (!cart.orderId || cart.lines.length === 0)
     throw new OrderError('empty_cart', 'El carrito está vacío');
-  if (!cart.zone || cart.total === null) {
-    throw new OrderError('no_address', 'Falta la dirección de entrega');
+  const pickup = cart.fulfillment === 'pickup';
+  if (pickup && !cart.scheduledFor) throw new OrderError('no_date', 'Falta el día de retiro');
+  if (!pickup && !cart.zone) throw new OrderError('no_address', 'Falta la dirección de entrega');
+  if (cart.total === null) throw new OrderError('no_address', 'Falta la dirección de entrega');
+  if (cart.scheduledFor) {
+    assertReservationDay(cart.scheduledFor, await reservationSettings(db, scope.tenantId), now);
   }
   if (cart.lines.some((l) => l.unitPrice === null)) {
     throw new OrderError('no_price', 'Un producto del carrito ya no tiene precio');
@@ -381,7 +510,7 @@ export async function checkout(
   if (short) {
     throw new OrderError('insufficient', `De ${short.name} hay ${short.available} disponibles`);
   }
-  if (cart.subtotal < cart.zone.minOrder) {
+  if (cart.zone && !pickup && cart.subtotal < cart.zone.minOrder) {
     throw new OrderError(
       'below_minimum',
       `El mínimo para ${cart.zone.name} es $${cart.zone.minOrder}; el carrito suma $${cart.subtotal}`,
@@ -396,6 +525,116 @@ export interface ConfirmedOrder {
   total: number;
   reservedUntil: Date;
   replayed: boolean;
+}
+
+/**
+ * Reserva las líneas de un pedido en la sucursal (dentro de la transacción que lo bloqueó):
+ * bloquea todos los saldos de una vez y en orden de id (el mismo orden que usa el servicio de
+ * inventario: no se traban entre sí) y asigna FEFO sin lotes que venzan antes de `usableFrom`.
+ */
+export async function reserveLines(
+  trx: Trx,
+  tenantId: string,
+  orderId: string,
+  branchId: string,
+  lines: readonly { productId: string; name: string; quantity: number }[],
+  usableFrom: string,
+  now: Date,
+): Promise<void> {
+  const ids = lines.map((l) => l.productId);
+  const balances = await trx
+    .selectFrom('stock_balances as s')
+    .innerJoin('locations as l', 'l.id', 's.location_id')
+    .leftJoin('lots', 'lots.id', 's.lot_id')
+    .select([
+      's.id',
+      's.product_id as productId',
+      'lots.expires_on as expiresOn',
+      sql<string>`s.on_hand - s.reserved`.as('available'),
+    ])
+    .where('s.tenant_id', '=', tenantId)
+    .where('s.branch_id', '=', branchId)
+    .where('s.product_id', 'in', ids)
+    .where('l.kind', 'in', SELLABLE_KINDS)
+    .where('l.is_active', '=', true)
+    .orderBy('s.id')
+    .forUpdate('s')
+    .execute();
+
+  for (const line of lines) {
+    const lots = balances
+      .filter((b) => b.productId === line.productId)
+      .map((b) => ({
+        lotId: b.id,
+        expiresOn: b.expiresOn ? new Date(b.expiresOn).toISOString().slice(0, 10) : null,
+        availableMilli: toMilli(b.available),
+      }));
+    const wanted = toMilli(line.quantity);
+    const { allocations, missingMilli } = allocateFefo(lots, wanted, usableFrom);
+    if (missingMilli > 0) {
+      throw new OrderError(
+        'insufficient',
+        `De ${line.name} hay ${fromMilli(wanted - missingMilli).replace(/\.?0+$/, '')} disponibles`,
+      );
+    }
+    for (const a of allocations) {
+      const qty = fromMilli(a.quantityMilli);
+      await trx
+        .insertInto('stock_reservations')
+        .values({
+          tenant_id: tenantId,
+          order_id: orderId,
+          balance_id: a.lotId,
+          product_id: line.productId,
+          quantity: qty,
+        })
+        .execute();
+      await trx
+        .updateTable('stock_balances')
+        .set({ reserved: sql`reserved + ${qty}::numeric`, updated_at: now })
+        .where('id', '=', a.lotId)
+        .execute();
+    }
+  }
+}
+
+/** Retiro: cierre del día elegido + margen. Envío: el plazo para mandar el comprobante. */
+export function reservationDeadline(
+  order: { fulfillment: FulfillmentMode; scheduledFor: string | null },
+  settings: TenantReservationSettings,
+  now: Date,
+): Date {
+  if (order.fulfillment === 'pickup' && order.scheduledFor) {
+    const deadline = pickupDeadline(order.scheduledFor, settings);
+    if (deadline) return deadline;
+  }
+  return paymentHoldUntil(now, settings);
+}
+
+/** Estados en que un pedido tiene stock guardado (cuentan para el tope por cliente). */
+export const OPEN_RESERVATION_STATUSES = [
+  'confirmed',
+  'payment_reported',
+  'paid',
+  'preparing',
+  'on_the_way',
+] as const;
+
+async function assertUnderOpenLimit(trx: Trx, scope: CustomerScope, orderId: string, max: number) {
+  const { open } = await trx
+    .selectFrom('orders')
+    .select(sql<number>`count(*)::int`.as('open'))
+    .where('tenant_id', '=', scope.tenantId)
+    .where('customer_id', '=', scope.customerId)
+    .where('id', '<>', orderId)
+    .where('status', 'in', OPEN_RESERVATION_STATUSES)
+    .executeTakeFirstOrThrow();
+  if (open >= max) {
+    throw new OrderError(
+      'too_many',
+      `Ya tenés ${open} reservas abiertas: retirá o cancelá alguna antes de hacer otra`,
+    );
+  }
 }
 
 /**
@@ -431,67 +670,16 @@ export async function confirmOrder(
     if (order.status !== 'cart') {
       throw new OrderError('not_allowed', 'Ese pedido ya no se puede confirmar; armá uno nuevo');
     }
-    const cart = await checkout(trx, scope);
+    const cart = await checkout(trx, scope, now);
     if (cart.orderId !== order.id) throw new OrderError('not_found', 'No encontré ese pedido');
-    const branchId = order.branch_id as string;
+    const settings = await reservationSettings(trx, scope.tenantId);
+    await assertUnderOpenLimit(trx, scope, order.id, settings.maxOpen);
+    const branchId = order.branch_id ?? (await defaultBranchId(trx, scope.tenantId));
 
-    // Todos los saldos de los productos del pedido, bloqueados de una vez y en orden de id
-    // (el mismo orden que usa el servicio de inventario: no se traban entre sí).
-    const ids = cart.lines.map((l) => l.productId);
-    const balances = await trx
-      .selectFrom('stock_balances as s')
-      .innerJoin('locations as l', 'l.id', 's.location_id')
-      .leftJoin('lots', 'lots.id', 's.lot_id')
-      .select([
-        's.id',
-        's.product_id as productId',
-        'lots.expires_on as expiresOn',
-        sql<string>`s.on_hand - s.reserved`.as('available'),
-      ])
-      .where('s.tenant_id', '=', scope.tenantId)
-      .where('s.branch_id', '=', branchId)
-      .where('s.product_id', 'in', ids)
-      .where('l.kind', 'in', SELLABLE_KINDS)
-      .where('l.is_active', '=', true)
-      .orderBy('s.id')
-      .forUpdate('s')
-      .execute();
-
-    const today = now.toISOString().slice(0, 10);
+    // FEFO solo con lotes que siguen vigentes el día de retiro o entrega.
+    const usableFrom = cart.scheduledFor ?? localDate(now, settings.timeZone);
+    await reserveLines(trx, scope.tenantId, order.id, branchId, cart.lines, usableFrom, now);
     for (const line of cart.lines) {
-      const lots = balances
-        .filter((b) => b.productId === line.productId)
-        .map((b) => ({
-          lotId: b.id,
-          expiresOn: b.expiresOn ? new Date(b.expiresOn).toISOString().slice(0, 10) : null,
-          availableMilli: toMilli(b.available),
-        }));
-      const wanted = toMilli(line.quantity);
-      const { allocations, missingMilli } = allocateFefo(lots, wanted, today);
-      if (missingMilli > 0) {
-        throw new OrderError(
-          'insufficient',
-          `De ${line.name} hay ${fromMilli(wanted - missingMilli).replace(/\.?0+$/, '')} disponibles`,
-        );
-      }
-      for (const a of allocations) {
-        const qty = fromMilli(a.quantityMilli);
-        await trx
-          .insertInto('stock_reservations')
-          .values({
-            tenant_id: scope.tenantId,
-            order_id: order.id,
-            balance_id: a.lotId,
-            product_id: line.productId,
-            quantity: qty,
-          })
-          .execute();
-        await trx
-          .updateTable('stock_balances')
-          .set({ reserved: sql`reserved + ${qty}::numeric`, updated_at: now })
-          .where('id', '=', a.lotId)
-          .execute();
-      }
       await trx
         .updateTable('order_lines')
         .set({ unit_price: line.unitPrice })
@@ -500,11 +688,12 @@ export async function confirmOrder(
         .execute();
     }
 
-    const reservedUntil = new Date(now.getTime() + RESERVATION_HOURS * 3_600_000);
+    const reservedUntil = reservationDeadline(cart, settings, now);
     await trx
       .updateTable('orders')
       .set({
         status: 'confirmed',
+        branch_id: branchId,
         subtotal: cart.subtotal,
         delivery_fee: cart.zone?.fee ?? 0,
         total: cart.total,
@@ -531,7 +720,7 @@ export async function confirmOrder(
 export async function releaseReservations(
   trx: Trx,
   orderId: string,
-  reason: 'cancelled' | 'expired' | 'delivered',
+  reason: 'cancelled' | 'expired' | 'delivered' | 'partial_pickup',
   now: Date,
   locationId?: string,
 ): Promise<number> {
@@ -589,12 +778,18 @@ export async function cancelOrder(db: Db, scope: CustomerScope, orderId: string,
  * transacción con `for update`; si el cliente paga o cancela a la vez, bloquea la misma fila y
  * acá se vuelve a mirar el estado antes de liberar).
  */
-export async function expireReservations(db: Db, now = new Date(), batch = 100): Promise<number> {
+export async function expireReservations(
+  db: Db,
+  now = new Date(),
+  batch = 100,
+  tenantId?: string,
+): Promise<number> {
   const due = await db
     .selectFrom('orders')
     .select('id')
     .where('status', '=', 'confirmed')
     .where('reserved_until', '<', now)
+    .$if(tenantId !== undefined, (q) => q.where('tenant_id', '=', tenantId as string))
     .orderBy('reserved_until')
     .limit(batch)
     .execute();
