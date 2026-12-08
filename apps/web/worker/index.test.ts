@@ -1,49 +1,13 @@
-import { signWebhookBody } from '@fasttrack/shared';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import worker, { handleWebhook, keepAwake, proxyApi, type Env, type SaveEvent } from './index.js';
+import worker, { keepAwake, proxyApi, type Env } from './index.js';
 
 const env: Env = {
   ASSETS: { fetch: () => Promise.resolve(new Response('index')) },
   API_ORIGIN: 'https://api.test',
   INTERNAL_SECRET: 'secreto-interno',
-  WA_APP_SECRET: 'app-secret',
-  WA_VERIFY_TOKEN: 'token-de-verificacion',
-  WA_ACCESS_TOKEN: 'wa-token',
-  WA_GRAPH_VERSION: 'v27.0',
 };
 
-const payload = JSON.stringify({
-  object: 'whatsapp_business_account',
-  entry: [
-    {
-      id: '1',
-      changes: [
-        {
-          field: 'messages',
-          value: {
-            messaging_product: 'whatsapp',
-            metadata: { display_phone_number: '1', phone_number_id: 'PNID' },
-            contacts: [{ wa_id: '5491100000000', profile: { name: 'Ana' } }],
-            messages: [
-              {
-                from: '5491100000000',
-                id: 'wamid.1',
-                timestamp: '1700000000',
-                type: 'text',
-                text: { body: 'hola' },
-              },
-            ],
-          },
-        },
-      ],
-    },
-  ],
-});
-
-function ctx() {
-  const pending: Promise<unknown>[] = [];
-  return { waitUntil: (p: Promise<unknown>) => pending.push(p), pending };
-}
+const ctx = () => ({ waitUntil: () => undefined });
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -80,53 +44,10 @@ describe('proxy de /api', () => {
   });
 });
 
-describe('webhook de WhatsApp', () => {
-  it('verifica la suscripción con el token', async () => {
-    const url =
-      'https://f.test/webhooks/whatsapp?hub.mode=subscribe&hub.verify_token=token-de-verificacion&hub.challenge=42';
-    const res = await handleWebhook(new Request(url), env, ctx());
-    expect(await res.text()).toBe('42');
-  });
-
-  it('rechaza una firma inválida sin guardar nada', async () => {
-    const save = vi.fn<SaveEvent>();
-    const request = new Request('https://f.test/webhooks/whatsapp', {
-      method: 'POST',
-      body: payload,
-      headers: { 'x-hub-signature-256': 'sha256=00' },
-    });
-    const res = await handleWebhook(request, env, ctx(), save);
-    expect(res.status).toBe(401);
-    expect(save).not.toHaveBeenCalled();
-  });
-
-  it('guarda el evento, responde 200 y después marca leído y avisa a la API', async () => {
-    const fetchMock = vi.fn(() => Promise.resolve(new Response('{}')));
-    vi.stubGlobal('fetch', fetchMock);
-    const save = vi.fn<SaveEvent>(() => Promise.resolve());
-    const c = ctx();
-    const request = new Request('https://f.test/webhooks/whatsapp', {
-      method: 'POST',
-      body: payload,
-      headers: { 'x-hub-signature-256': await signWebhookBody(payload, 'app-secret') },
-    });
-    const res = await handleWebhook(request, env, c, save);
-    expect(res.status).toBe(200);
-    expect(save).toHaveBeenCalledWith(env, { payload, messages: 1, statuses: 0 });
-    await Promise.all(c.pending);
-    const urls = fetchMock.mock.calls.map((call) => String((call as unknown[])[0]));
-    expect(urls).toContain('https://graph.facebook.com/v27.0/PNID/messages');
-    expect(urls).toContain('https://api.test/internal/whatsapp/drain');
-  });
-
-  it('si no se pudo guardar, falla para que Meta reintente', async () => {
-    const save = vi.fn<SaveEvent>(() => Promise.reject(new Error('sin base')));
-    const request = new Request('https://f.test/webhooks/whatsapp', {
-      method: 'POST',
-      body: payload,
-      headers: { 'x-hub-signature-256': await signWebhookBody(payload, 'app-secret') },
-    });
-    await expect(handleWebhook(request, env, ctx(), save)).rejects.toThrow('sin base');
+describe('sin WhatsApp', () => {
+  it('/webhooks/whatsapp ya no es del Worker: va a los archivos del build', async () => {
+    const res = await worker.fetch(new Request('https://f.test/webhooks/whatsapp'), env, ctx());
+    expect(await res.text()).toBe('index');
   });
 });
 

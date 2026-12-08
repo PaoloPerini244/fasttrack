@@ -1,15 +1,13 @@
 // Hito 7 · Terminado cuando: un mensaje recibe un eco desde el worker, sin duplicados ante
-// reintentos. Acá Meta se simula: el webhook firmado entra por la API y el trabajo se corre directo
-// con un cliente falso de la Graph API. Corre en el CI (nunca contra Neon).
-import { signWebhookBody, WHATSAPP_WEBHOOK_PATH } from '@fasttrack/shared';
+// reintentos. Acá Meta se simula: el payload entra por la ingesta (el webhook público se sacó el
+// 2026-12-08) y el trabajo se corre directo con un cliente falso de la Graph API. Corre en el CI (nunca contra Neon).
+import { webhookPayloadSchema } from '@fasttrack/shared';
 import { sql } from 'kysely';
 import { PgBoss } from 'pg-boss';
 import { pino } from 'pino';
-import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
-import { createApp } from '../../src/http/app.js';
 import type {
   OutboundContent,
   DownloadedMedia,
@@ -33,14 +31,12 @@ if (!ownerUrl || !appUrl || !/@(127\.0\.0\.1|localhost)[:/]/.test(ownerUrl + app
   throw new Error('TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER deben apuntar a un Postgres local');
 }
 
-const SECRET = 'secreto-de-la-app';
 const owner = createDb(ownerUrl, 1);
 const db = createDb(appUrl, 4);
 const logger = pino({ level: 'silent' });
 const run = Date.now().toString(36);
 const PNID = `pnid-${run}`;
 let boss: PgBoss;
-let app: ReturnType<typeof createApp>;
 let tenantId: string;
 let n = 0;
 
@@ -89,12 +85,14 @@ function textFrom(waId: string, wamid: string, body: string, at = Math.floor(Dat
   });
 }
 
+/** Lo que hacía el webhook con un payload firmado: 200 si se guardó, 500 si falló. */
 async function postSigned(body: string) {
-  return request(app)
-    .post(WHATSAPP_WEBHOOK_PATH)
-    .set('Content-Type', 'application/json')
-    .set('X-Hub-Signature-256', await signWebhookBody(body, SECRET))
-    .send(body);
+  try {
+    await ingestWebhook(db, webhookPayloadSchema.parse(JSON.parse(body)), bossEnqueue(boss));
+    return { status: 200 };
+  } catch {
+    return { status: 500 };
+  }
 }
 
 async function inbound(wamid: string) {
@@ -140,15 +138,6 @@ beforeAll(async () => {
     schedule: false,
   });
   await boss.start();
-  app = createApp({
-    db,
-    logger,
-    whatsapp: {
-      appSecret: SECRET,
-      verifyToken: 'token-de-verificacion-largo',
-      enqueue: bossEnqueue(boss),
-    },
-  });
 });
 
 afterAll(async () => {

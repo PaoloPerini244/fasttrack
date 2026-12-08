@@ -91,4 +91,3 @@ jobs:
         run: |
           curl -fsS "$APP_URL/api/health"
           curl -fsS -o /dev/null "$APP_URL/"
-          test "$(curl -s -o /dev/null -w '%{http_code}' "$APP_URL/webhooks/whatsapp")" = 403

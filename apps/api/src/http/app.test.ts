@@ -96,7 +96,6 @@ describe('detrás del Worker de Cloudflare', () => {
     limitStore: createMemoryLimitStore(),
     internalSecret: secret,
     version: 'abc1234',
-    drainWebhook: () => Promise.resolve({ events: 1, queued: 1, skipped: 0 }),
   });
 
   it('/health queda abierto (lo usa Render) y dice el commit', async () => {
@@ -112,14 +111,9 @@ describe('detrás del Worker de Cloudflare', () => {
     expect(wrong.status).toBe(403);
   });
 
-  it('con el secreto pasa y el Worker puede pedir que se procesen los eventos', async () => {
+  it('con el secreto pasa', async () => {
     const me = await request(app).get('/v1/auth/me').set('X-Proxy-Secret', secret);
     expect(me.status).toBe(401);
-    const drain = await request(app)
-      .post('/internal/whatsapp/drain')
-      .set('X-Proxy-Secret', secret)
-      .send({});
-    expect(drain.body).toEqual({ events: 1, queued: 1, skipped: 0 });
   });
 
   it('sin DEMO_VIEWER_EMAIL no existe la entrada a la demo', async () => {

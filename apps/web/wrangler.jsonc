@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // El panel (🚀 Deploy): archivos del build + proxy de /api a Render + webhook de WhatsApp + cron.
+  // El panel (🚀 Deploy): archivos del build + proxy de /api a Render + cron.
   "name": "fasttrack",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
@@ -8,8 +8,8 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    // Solo /api y el webhook pasan por el Worker; lo demás se sirve directo, con `_headers`.
-    "run_worker_first": ["/api", "/api/*", "/webhooks/whatsapp"],
+    // Solo /api pasa por el Worker; lo demás se sirve directo, con `_headers`.
+    "run_worker_first": ["/api", "/api/*"],
   },
   "workers_dev": false,
   "preview_urls": false,
@@ -23,8 +23,7 @@
   "observability": { "enabled": true },
   "vars": {
     "API_ORIGIN": "https://fasttrack-api-64da.onrender.com",
-    "WA_GRAPH_VERSION": "v27.0",
   },
-  // Secretos (wrangler secret put; en local, .dev.vars): INTERNAL_SECRET, WA_APP_SECRET,
-  // WA_VERIFY_TOKEN, WA_ACCESS_TOKEN, EDGE_DATABASE_URL y, opcionales, ALERT_WEBHOOK_URL y ALERT_EMAIL.
+  // Secretos (wrangler secret put; en local, .dev.vars): INTERNAL_SECRET y, opcionales,
+  // ALERT_WEBHOOK_URL y ALERT_EMAIL.
 }

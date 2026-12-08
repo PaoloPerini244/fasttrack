@@ -38,10 +38,6 @@ services:
         sync: false
       - key: WA_ACCESS_TOKEN
         sync: false
-      - key: WA_APP_SECRET
-        sync: false
-      - key: WA_VERIFY_TOKEN
-        sync: false
       - key: ANTHROPIC_API_KEY
         sync: false
       - key: S3_ENDPOINT

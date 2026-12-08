@@ -1,15 +1,9 @@
-import {
-  DEMO_CHAT_PATH,
-  HEALTH_PATH,
-  WHATSAPP_WEBHOOK_PATH,
-  type HealthResponse,
-} from '@fasttrack/shared';
+import { DEMO_CHAT_PATH, HEALTH_PATH, type HealthResponse } from '@fasttrack/shared';
 import { timingSafeEqual } from 'node:crypto';
 import express, { type Express } from 'express';
 
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
-import type { DrainResult } from '../modules/whatsapp/drain.js';
 import { pingDb, type Db } from '../db/index.js';
 import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
@@ -25,11 +19,6 @@ import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
-import {
-  whatsappWebhookRoutes,
-  type Ingest,
-  type WebhookDeps,
-} from '../modules/whatsapp/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
 import { createPgLimitStore, type LimitStore } from './rate-limit.js';
 
@@ -42,10 +31,6 @@ export interface AppDeps {
   limitStore?: LimitStore;
   /** Cookie `Secure` (en producción, siempre). */
   secureCookies?: boolean;
-  /** Webhook de WhatsApp (sin esto responde 503). */
-  whatsapp?: WebhookDeps;
-  /** Reemplaza la ingesta del webhook (tests unitarios). */
-  whatsappIngest?: Ingest;
   /** Comprobantes de pago (S3; en memoria si no hay credenciales). */
   storage?: FileStorage;
   /**
@@ -53,8 +38,6 @@ export interface AppDeps {
    * Worker (salvo /health) y se toma la IP real del cliente; habilita las rutas /internal.
    */
   internalSecret?: string;
-  /** Procesa los eventos del webhook que guardó el Worker (solo con los trabajos en el proceso). */
-  drainWebhook?: () => Promise<DrainResult>;
   /** Chat público «Probá el bot» (sin LLM, responde 503). */
   demoChat?: DemoChatDeps;
   /** Mail del usuario de solo lectura de la demo pública. */
@@ -76,12 +59,9 @@ export function createApp({
   logger,
   limitStore,
   secureCookies = false,
-  whatsapp,
-  whatsappIngest,
   publicUrl = 'http://localhost:3000',
   storage = createMemoryStorage(),
   internalSecret,
-  drainWebhook,
   demoViewerEmail,
   demoChat: demoChatDeps,
   version,
@@ -112,14 +92,7 @@ export function createApp({
       if (ip) Object.defineProperty(req, 'ip', { value: ip });
       next();
     });
-    // El Worker avisa que guardó un evento del webhook: se procesa ya, sin esperar al minuto.
-    app.post('/internal/whatsapp/drain', async (_req, res) => {
-      if (!drainWebhook) throw new AppError(503, 'not_configured', 'Los trabajos no corren acá');
-      res.json(await drainWebhook());
-    });
   }
-  // Webhook de Meta: antes del parser JSON (la firma va sobre el cuerpo crudo) y sin sesión.
-  app.use(WHATSAPP_WEBHOOK_PATH, whatsappWebhookRoutes(db, whatsapp, whatsappIngest));
   // MCP con OAuth: los endpoints de OAuth reciben formularios (estándar) y el login es una página
   // propia; van antes de la regla de «solo JSON» del panel y no usan su cookie.
   app.use(mcpRoutes(db, publicUrl));
