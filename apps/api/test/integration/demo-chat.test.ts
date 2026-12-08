@@ -85,11 +85,15 @@ describe('chat web de la demo', () => {
       .executeTakeFirstOrThrow();
     expect(order.status).toBe('confirmed');
 
+    // Solo los de esta sesión: los otros tests escriben en el mismo negocio.
     const messages = await db
-      .selectFrom('messages')
-      .select(['direction', 'status'])
-      .where('tenant_id', '=', store.tenantId)
-      .orderBy('created_at')
+      .selectFrom('messages as m')
+      .innerJoin('conversations as cv', 'cv.id', 'm.conversation_id')
+      .innerJoin('customers as c', 'c.id', 'cv.customer_id')
+      .select(['m.direction', 'm.status'])
+      .where('m.tenant_id', '=', store.tenantId)
+      .where('c.bsuid', '=', `web:${sessionId}`)
+      .orderBy('m.created_at')
       .execute();
     expect(messages.filter((m) => m.direction === 'out')).toHaveLength(2);
     expect(messages.every((m) => m.status !== 'received')).toBe(true);
