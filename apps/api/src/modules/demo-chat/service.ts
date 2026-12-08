@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { DemoChatRequest, DemoChatResponse } from '@fasttrack/shared';
 import { sql } from 'kysely';
 import type { Logger } from 'pino';
@@ -96,6 +97,8 @@ export async function demoChat(
       tenant_id: tenantId,
       conversation_id: conversation.id,
       direction: 'in',
+      // La base exige wamid en los entrantes: los del chat web llevan un id propio.
+      wamid: `${WEB_CUSTOMER_PREFIX}${randomUUID()}`,
       kind,
       body: body ?? null,
       payload: JSON.stringify({ channel: 'web', choice: req.choice ?? null }),
