@@ -1,10 +1,14 @@
-import { DEMO_CHAT_PATH, type DemoChatRequest, type DemoChatResponse } from '@fasttrack/shared';
+import { DEMO_CHAT_PATH, demoChatResponseSchema, type DemoChatRequest } from '@fasttrack/shared';
 import { useMutation } from '@tanstack/react-query';
 import { apiRequest } from './client.js';
 
 export function useDemoChat() {
   return useMutation({
     mutationFn: (body: DemoChatRequest) =>
-      apiRequest<DemoChatResponse>(DEMO_CHAT_PATH.replace(/^\/v1/, ''), { method: 'POST', body }),
+      apiRequest(DEMO_CHAT_PATH.replace(/^\/v1/, ''), {
+        method: 'POST',
+        body,
+        schema: demoChatResponseSchema,
+      }),
   });
 }

@@ -2,8 +2,8 @@ import type Anthropic from '@anthropic-ai/sdk';
 import type { LlmClient } from './bot.js';
 
 // LLM falso y determinista para el CI y el E2E del chat web (sin clave de Anthropic): busca lo
-// que escribió el cliente, agrega el primer producto, guarda una dirección en la primera zona y
-// pide la confirmación. Nunca corre en producción (lo frena la config).
+// que escribió el cliente, agrega 3 del primer producto (pasa el mínimo de la zona), guarda una
+// dirección en la primera zona y pide la confirmación. Nunca corre en producción (lo frena la config).
 
 const usage = {
   input_tokens: 0,
@@ -65,7 +65,7 @@ export function createFakeLlm(): LlmClient {
       }
       return Promise.resolve(
         toolUse([
-          ['agregar_al_carrito', { producto_id: products[0].id, cantidad: 1 }],
+          ['agregar_al_carrito', { producto_id: products[0].id, cantidad: 3 }],
           ['guardar_direccion', { direccion: `Calle Falsa 123, ${zones[0].nombre}` }],
           ['pedir_confirmacion', {}],
         ]),

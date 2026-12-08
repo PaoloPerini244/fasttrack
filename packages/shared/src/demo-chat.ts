@@ -21,14 +21,14 @@ export const demoChatRequestSchema = z
   });
 export type DemoChatRequest = z.infer<typeof demoChatRequestSchema>;
 
-export interface DemoChatReply {
-  kind: 'text' | 'buttons';
-  body: string;
-  buttons?: { id: string; title: string }[];
-}
-
-export interface DemoChatResponse {
-  reply: DemoChatReply;
+export const demoChatResponseSchema = z.object({
+  reply: z.object({
+    kind: z.enum(['text', 'buttons']),
+    body: z.string(),
+    buttons: z.array(z.object({ id: z.string(), title: z.string() })).optional(),
+  }),
   /** Mensajes que le quedan a esta sesión. */
-  remaining: number;
-}
+  remaining: z.number().int().min(0),
+});
+export type DemoChatResponse = z.infer<typeof demoChatResponseSchema>;
+export type DemoChatReply = DemoChatResponse['reply'];
