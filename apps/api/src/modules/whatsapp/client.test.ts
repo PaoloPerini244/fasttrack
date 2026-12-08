@@ -1,9 +1,18 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createWhatsAppClient, WhatsAppApiError } from './client.js';
+import { createWhatsAppClient, normalizeWaId, WhatsAppApiError } from './client.js';
 
 const config = { phoneNumberId: 'PNID', accessToken: 'TOKEN', graphVersion: 'v27.0' };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+
+describe('normalizeWaId', () => {
+  it('saca el 9 de los celulares de Argentina y deja el resto igual', () => {
+    expect(normalizeWaId('5493536579837')).toBe('543536579837');
+    expect(normalizeWaId('+5491122334455')).toBe('541122334455');
+    expect(normalizeWaId('543536579837')).toBe('543536579837');
+    expect(normalizeWaId('15551234567')).toBe('15551234567');
+  });
+});
 
 describe('cliente de WhatsApp', () => {
   it('manda una plantilla con sus variables', async () => {

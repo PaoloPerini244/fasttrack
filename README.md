@@ -27,7 +27,9 @@ Sistema de **stock para tiendas e hipermercados** con un **bot de WhatsApp** que
 
 En <https://fasttrack.paoloperini.dev>, con el botón **«Ver la demo (solo lectura)»**: catálogo, stock y los pedidos que llegan por WhatsApp, sin poder cambiar nada. Los datos se reinician todos los días a las 6 (hora argentina).
 
-**Probar el bot.** La demo usa el número de prueba de Meta, que solo contesta a números autorizados. Si querés probarlo, escribime desde [mi portfolio](https://paoloperini.dev) con tu número y te lo habilito; el pedido que armes aparece en el panel de solo lectura.
+**Probá el bot** en <https://fasttrack.paoloperini.dev/probar>, sin login: es el mismo bot que atiende por WhatsApp, con Claude. Pedile algo («quiero 2 Coca-Cola de 2,25 para Palermo»), confirmá con el botón y después mirá el pedido en **Pedidos** con «Ver la demo». Tiene topes por sesión, por IP y un gasto diario máximo en Claude.
+
+**WhatsApp, listo para activar.** El canal está conectado: el webhook de Meta llega al Worker (firma verificada), se guarda en Neon y la API lo procesa con el mismo bot; las respuestas salen por la Graph API con el token de un usuario del sistema (los números de Argentina se mandan sin el 9, como los guarda Meta). Lo único que falta es del lado de Meta: para enviar mensajes hay que **verificar el negocio** (sin eso, la cuenta de prueba devuelve el error 131031) y registrar un número propio. Con eso hecho, se cargan `WA_PHONE_NUMBER_ID` y `WA_ACCESS_TOKEN` en la API y el bot contesta por WhatsApp sin cambiar código.
 
 En el plan gratis la API duerme fuera del horario de la demo (8 a 21, hora argentina): el primer mensaje puede tardar hasta un minuto. Con la API despierta, el bot contesta en menos de 5 segundos.
 

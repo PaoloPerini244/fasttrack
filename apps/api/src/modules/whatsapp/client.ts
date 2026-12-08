@@ -55,8 +55,17 @@ export class WhatsAppApiError extends Error {
   }
 }
 
+/**
+ * Argentina: el wa_id entrante trae el 9 de celular (549…), pero los destinatarios autorizados se
+ * guardan sin él y mandar a 549… da 131030. Se manda a 54 + el resto; Meta lo mapea al wa_id.
+ */
+export function normalizeWaId(waId: string): string {
+  const digits = waId.replace(/^\+/, '');
+  return digits.startsWith('549') ? `54${digits.slice(3)}` : digits;
+}
+
 function recipientFields(to: Recipient): Record<string, string> {
-  if (to.waId) return { to: `+${to.waId.replace(/^\+/, '')}` };
+  if (to.waId) return { to: `+${normalizeWaId(to.waId)}` };
   if (to.bsuid) return { recipient: to.bsuid };
   throw new Error('El cliente no tiene teléfono ni BSUID');
 }

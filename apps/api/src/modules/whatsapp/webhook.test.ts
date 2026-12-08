@@ -144,7 +144,7 @@ describe('cliente de la Graph API', () => {
     expect(JSON.parse(init?.body as string)).toEqual({
       messaging_product: 'whatsapp',
       recipient_type: 'individual',
-      to: '+549111',
+      to: '+54111',
       type: 'text',
       text: { body: 'hola' },
       context: { message_id: 'wamid.IN' },
