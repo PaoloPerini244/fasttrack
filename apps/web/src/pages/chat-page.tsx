@@ -1,0 +1,241 @@
+import { RobotOutlined, SendOutlined } from '@ant-design/icons';
+import type { DemoChatReply } from '@fasttrack/shared';
+import { DEMO_CHAT_MAX_CHARS } from '@fasttrack/shared';
+import { Alert, Button, Card, Flex, Input, Space, Typography, theme } from 'antd';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+import { errorMessage } from '../api/client.js';
+import { useDemoChat } from '../api/demo-chat.js';
+import { AppShell } from '../components/app-shell.js';
+
+interface ChatMessage {
+  from: 'user' | 'bot';
+  body: string;
+  buttons?: DemoChatReply['buttons'];
+}
+
+const SUGGESTIONS = [
+  '¿Qué yerbas tienen?',
+  'Quiero 2 Coca-Cola de 2,25 para Palermo',
+  '¿Cuánto sale el envío y hasta qué hora atienden?',
+];
+const VISUALLY_HIDDEN = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+} as const;
+const SESSION_KEY = 'fasttrack-chat-session';
+
+/** Una sesión por pestaña: el bot la usa como cliente (historial, carrito y pedidos). */
+function sessionId(): string {
+  try {
+    const saved = sessionStorage.getItem(SESSION_KEY);
+    if (saved) return saved;
+    const id = crypto.randomUUID();
+    sessionStorage.setItem(SESSION_KEY, id);
+    return id;
+  } catch {
+    return crypto.randomUUID();
+  }
+}
+
+/** El bot escribe con el formato de WhatsApp: `*negrita*`. */
+function formatted(body: string): ReactNode {
+  return body
+    .split(/\*([^*\n]+)\*/)
+    .map((part, i) =>
+      i % 2 === 1 ? <strong key={i}>{part}</strong> : <Fragment key={i}>{part}</Fragment>,
+    );
+}
+
+/** «Probá el bot»: el bot de WhatsApp desde la web, sin login, contra el negocio de la demo. */
+export function ChatPage() {
+  const { token } = theme.useToken();
+  const [session] = useState(sessionId);
+  const [messages, setMessages] = useState<ChatMessage[]>([
+    {
+      from: 'bot',
+      body: '¡Hola! Soy el bot del almacén de la demo. Decime qué necesitás y te armo el pedido.',
+    },
+  ]);
+  const [text, setText] = useState('');
+  const [remaining, setRemaining] = useState<number>();
+  const [ordered, setOrdered] = useState(false);
+  const chat = useDemoChat();
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
+  }, [messages, chat.isPending]);
+
+  const send = (input: { text: string } | { choice: string; title: string }) => {
+    if (chat.isPending) return;
+    const shown = 'text' in input ? input.text.trim() : input.title;
+    if (!shown) return;
+    setMessages((m) => [
+      // Los botones de un resumen se usan una vez.
+      ...m.map(({ buttons: _b, ...rest }) => rest),
+      { from: 'user', body: shown },
+    ]);
+    setText('');
+    chat.mutate(
+      'text' in input
+        ? { sessionId: session, text: shown }
+        : { sessionId: session, choice: input.choice },
+      {
+        onSuccess: ({ reply, remaining: left }) => {
+          setRemaining(left);
+          if ('choice' in input && input.choice.startsWith('confirmar:')) setOrdered(true);
+          setMessages((m) => [...m, { from: 'bot', body: reply.body, buttons: reply.buttons }]);
+        },
+      },
+    );
+  };
+
+  const bubble = (m: ChatMessage, i: number) => {
+    const mine = m.from === 'user';
+    return (
+      <Flex key={i} vertical align={mine ? 'flex-end' : 'flex-start'} gap={8}>
+        <div
+          style={{
+            maxWidth: '85%',
+            padding: '8px 12px',
+            borderRadius: token.borderRadiusLG,
+            whiteSpace: 'pre-wrap',
+            overflowWrap: 'anywhere',
+            background: mine ? token.colorPrimary : token.colorFillSecondary,
+            color: mine ? token.colorWhite : token.colorText,
+          }}
+        >
+          <span style={VISUALLY_HIDDEN}>{mine ? 'Vos: ' : 'Bot: '}</span>
+          {formatted(m.body)}
+        </div>
+        {m.buttons && (
+          <Space wrap>
+            {m.buttons.map((b) => (
+              <Button
+                key={b.id}
+                type={b.id.startsWith('confirmar:') ? 'primary' : 'default'}
+                onClick={() => {
+                  send({ choice: b.id, title: b.title });
+                }}
+              >
+                {b.title}
+              </Button>
+            ))}
+          </Space>
+        )}
+      </Flex>
+    );
+  };
+
+  const done = remaining === 0;
+
+  return (
+    <AppShell maxWidth={720}>
+      <Flex vertical gap="middle">
+        <div>
+          <Typography.Title level={2} style={{ marginBottom: 4 }}>
+            <RobotOutlined /> Probá el bot
+          </Typography.Title>
+          <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
+            Es el mismo bot que atiende por WhatsApp, con Claude: busca en el catálogo y el stock
+            reales, arma el carrito y crea el pedido en el panel. Los datos de la demo se reinician
+            todos los días y el pago no es real.
+          </Typography.Paragraph>
+        </div>
+        <Card styles={{ body: { padding: 0 } }}>
+          <div
+            ref={logRef}
+            role="log"
+            aria-live="polite"
+            aria-label="Conversación con el bot"
+            tabIndex={0}
+            style={{ height: 'min(55vh, 520px)', overflowY: 'auto', padding: 16 }}
+          >
+            <Flex vertical gap="middle">
+              {messages.map(bubble)}
+              {chat.isPending && (
+                <Typography.Text type="secondary" aria-live="polite">
+                  El bot está escribiendo…
+                </Typography.Text>
+              )}
+            </Flex>
+          </div>
+          <Flex
+            vertical
+            gap="small"
+            style={{ padding: 16, borderTop: `1px solid ${token.colorBorderSecondary}` }}
+          >
+            {chat.isError && <Alert type="error" showIcon title={errorMessage(chat.error)} />}
+            {messages.length === 1 && (
+              <Space wrap>
+                {SUGGESTIONS.map((s) => (
+                  <Button
+                    key={s}
+                    size="small"
+                    onClick={() => {
+                      send({ text: s });
+                    }}
+                  >
+                    {s}
+                  </Button>
+                ))}
+              </Space>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                send({ text });
+              }}
+            >
+              <Space.Compact block>
+                <Input
+                  aria-label="Tu mensaje"
+                  placeholder={done ? 'Llegaste al máximo de mensajes' : 'Escribí tu pedido…'}
+                  value={text}
+                  maxLength={DEMO_CHAT_MAX_CHARS}
+                  disabled={done}
+                  onChange={(e) => {
+                    setText(e.target.value);
+                  }}
+                />
+                <Button
+                  type="primary"
+                  htmlType="submit"
+                  icon={<SendOutlined />}
+                  loading={chat.isPending}
+                  disabled={done || !text.trim()}
+                >
+                  Enviar
+                </Button>
+              </Space.Compact>
+            </form>
+            {remaining !== undefined && (
+              <Typography.Text type="secondary">Te quedan {remaining} mensajes.</Typography.Text>
+            )}
+          </Flex>
+        </Card>
+        {ordered && (
+          <Alert
+            type="success"
+            showIcon
+            title="Tu pedido ya está en el panel"
+            description={
+              <>
+                Entrá con «Ver la demo» y abrí <strong>Pedidos</strong>.{' '}
+                <Link to="/entrar">Ver el pedido en el panel</Link>
+              </>
+            }
+          />
+        )}
+        <Typography.Text type="secondary">
+          ¿Querés ver el otro lado? <Link to="/entrar">Entrá al panel de la demo</Link> (solo
+          lectura).
+        </Typography.Text>
+      </Flex>
+    </AppShell>
+  );
+}

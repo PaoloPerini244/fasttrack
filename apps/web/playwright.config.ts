@@ -17,7 +17,14 @@ export default defineConfig({
     {
       command: 'pnpm --filter @fasttrack/api start',
       url: `http://localhost:3000${HEALTH_PATH}`,
-      env: { NODE_ENV: 'test', PORT: '3000', LOG_LEVEL: 'warn', DATABASE_URL: databaseUrl },
+      env: {
+        NODE_ENV: 'test',
+        PORT: '3000',
+        LOG_LEVEL: 'warn',
+        DATABASE_URL: databaseUrl,
+        // «Probá el bot» con el bot falso (sin clave de Anthropic).
+        BOT_FAKE_LLM: 'true',
+      },
       reuseExistingServer: !process.env.CI,
     },
     {

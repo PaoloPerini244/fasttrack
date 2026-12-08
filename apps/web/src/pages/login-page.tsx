@@ -1,3 +1,4 @@
+import { RobotOutlined } from '@ant-design/icons';
 import type { LoginInput } from '@fasttrack/shared';
 import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
 import { Navigate, useNavigate } from 'react-router';
@@ -39,6 +40,15 @@ export function LoginPage() {
             Mirá el catálogo, el stock y los pedidos que llegan por WhatsApp. Los datos se reinician
             todos los días.
           </Typography.Paragraph>
+          <Button
+            size="large"
+            block
+            icon={<RobotOutlined />}
+            style={{ marginTop: 12 }}
+            onClick={() => void navigate('/probar')}
+          >
+            Probá el bot (sin login)
+          </Button>
           <Divider plain>o con tu cuenta</Divider>
         </>
       )}

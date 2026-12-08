@@ -6,6 +6,7 @@ import { useMe } from './api/auth.js';
 import { AppShell } from './components/app-shell.js';
 import { BranchesPage } from './pages/branches-page.js';
 import { CatalogPage } from './pages/catalog-page.js';
+import { ChatPage } from './pages/chat-page.js';
 import { HomePage } from './pages/home-page.js';
 import { LoginPage } from './pages/login-page.js';
 import { CountsPage } from './pages/counts-page.js';
@@ -51,6 +52,7 @@ function Guard({ permission, children }: { permission: Permission; children: Rea
 
 export const router = createBrowserRouter([
   { path: '/entrar', Component: LoginPage },
+  { path: '/probar', Component: ChatPage },
   {
     Component: PanelLayout,
     children: [

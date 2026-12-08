@@ -1,7 +1,8 @@
 import { ROLE_LABELS } from '@fasttrack/shared';
-import { Card, Descriptions, Flex, Typography } from 'antd';
+import { Alert, Card, Descriptions, Flex, Typography } from 'antd';
+import { Link } from 'react-router';
 import { useBranches } from '../api/admin.js';
-import { useMe } from '../api/auth.js';
+import { DEMO_MODE, useMe } from '../api/auth.js';
 
 const ROLE_HINTS = {
   owner: 'Gestionás todo el negocio: usuarios, sucursales, precios y aprobaciones.',
@@ -33,6 +34,19 @@ export function HomePage() {
           {ROLE_HINTS[me.role]}
         </Typography.Paragraph>
       </Card>
+      {DEMO_MODE && (
+        <Alert
+          type="info"
+          showIcon
+          title="Probá el bot de WhatsApp desde la web"
+          description={
+            <>
+              Escribile un pedido en <Link to="/probar">Probá el bot</Link> y después miralo en
+              Pedidos.
+            </>
+          }
+        />
+      )}
     </Flex>
   );
 }
