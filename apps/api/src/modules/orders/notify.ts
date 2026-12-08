@@ -74,7 +74,8 @@ async function claim(db: Db, eventId: string) {
       .limit(1)
       .executeTakeFirst();
     const body = orderUpdateText(event.status, event.number, event.note);
-    if (!conversation || !body) {
+    // Los clientes del chat web («Probá el bot») no tienen WhatsApp: no se les avisa.
+    if (!conversation || !body || event.bsuid?.startsWith('web:')) {
       await trx
         .updateTable('order_events')
         .set({ notified_at: new Date() })

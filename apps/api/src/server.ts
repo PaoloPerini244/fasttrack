@@ -2,6 +2,8 @@ import { PgBoss } from 'pg-boss';
 import { loadDotenv, parseConfig, s3Config, webhookConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createApp } from './http/app.js';
+import { createFakeLlm } from './modules/bot/fake-llm.js';
+import { createLlmClient } from './modules/bot/responder.js';
 import { createS3Storage } from './modules/files/storage.js';
 import { createLogger } from './logger.js';
 import { drainWebhookEvents } from './modules/whatsapp/drain.js';
@@ -37,6 +39,23 @@ if (boss && !worker) {
 if (!webhook) logger.warn('WhatsApp sin configurar: el webhook responde 503');
 const whatsapp = webhook && boss ? { ...webhook, enqueue: bossEnqueue(boss) } : undefined;
 const s3 = s3Config(config);
+const llm = config.ANTHROPIC_API_KEY
+  ? createLlmClient(config.ANTHROPIC_API_KEY)
+  : config.BOT_FAKE_LLM
+    ? createFakeLlm()
+    : undefined;
+if (!llm) logger.warn('Sin ANTHROPIC_API_KEY: el chat «Probá el bot» responde 503');
+const demoChat = llm
+  ? {
+      db,
+      llm,
+      model: config.BOT_MODEL,
+      tenantSlug: config.DEMO_TENANT_SLUG,
+      budgetUsd: config.BOT_DAILY_BUDGET_USD,
+      maxPerSession: config.DEMO_CHAT_MAX_PER_SESSION,
+      logger,
+    }
+  : undefined;
 const server = createApp({
   db,
   logger,
@@ -46,6 +65,7 @@ const server = createApp({
   ...(whatsapp ? { whatsapp } : {}),
   ...(config.INTERNAL_SECRET ? { internalSecret: config.INTERNAL_SECRET } : {}),
   ...(worker ? { drainWebhook: () => drainWebhookEvents(db, bossEnqueue(worker.boss)) } : {}),
+  ...(demoChat ? { demoChat } : {}),
   ...(config.DEMO_VIEWER_EMAIL ? { demoViewerEmail: config.DEMO_VIEWER_EMAIL } : {}),
   ...(config.RENDER_GIT_COMMIT ? { version: config.RENDER_GIT_COMMIT } : {}),
 }).listen(config.PORT, () => {

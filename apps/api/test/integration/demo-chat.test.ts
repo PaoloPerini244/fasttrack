@@ -1,0 +1,91 @@
+// Chat público «Probá el bot»: un visitante sin login arma un pedido con el bot (LLM falso, base
+// real) y el pedido queda confirmado en el negocio demo. Corre en el CI.
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createDb } from '../../src/db/index.js';
+import { createMigrator } from '../../src/db/migrator.js';
+import { createDemoStore, type DemoStore } from '../../src/modules/bot/demo-store.js';
+import { createFakeLlm } from '../../src/modules/bot/fake-llm.js';
+import {
+  demoChat,
+  SESSION_CAP_REPLY,
+  type DemoChatDeps,
+} from '../../src/modules/demo-chat/service.js';
+
+const ownerUrl = process.env.TEST_DATABASE_URL_OWNER;
+const appUrl = process.env.TEST_DATABASE_URL;
+if (!ownerUrl || !appUrl || !/@(127\.0\.0\.1|localhost)[:/]/.test(ownerUrl + appUrl)) {
+  throw new Error('TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER deben apuntar a un Postgres local');
+}
+
+const owner = createDb(ownerUrl, 1);
+const db = createDb(appUrl, 4);
+const run = Date.now().toString(36);
+let store: DemoStore;
+let deps: DemoChatDeps;
+
+beforeAll(async () => {
+  const { error } = await createMigrator(owner).migrateToLatest();
+  if (error)
+    throw error instanceof Error ? error : new Error('Falló la migración', { cause: error });
+  store = await createDemoStore(owner, db, `webchat-${run}`);
+  deps = {
+    db,
+    llm: createFakeLlm(),
+    model: 'claude-haiku-4-5',
+    tenantSlug: `webchat-${run}`,
+    budgetUsd: 1,
+    maxPerSession: 3,
+  };
+});
+
+afterAll(async () => {
+  await Promise.all([owner.destroy(), db.destroy()]);
+});
+
+describe('chat web de la demo', () => {
+  it('un visitante arma y confirma un pedido', async () => {
+    const sessionId = randomUUID();
+    const first = await demoChat(deps, { sessionId, text: 'Coca-Cola' });
+    expect(first.reply.kind).toBe('buttons');
+    expect(first.reply.body).toMatch(/Coca-Cola 2,25 l/);
+    expect(first.remaining).toBe(2);
+
+    const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
+    const done = await demoChat(deps, { sessionId, choice: confirm?.id });
+    expect(done.reply.body).toMatch(/confirmado/);
+
+    const order = await db
+      .selectFrom('orders as o')
+      .innerJoin('customers as c', 'c.id', 'o.customer_id')
+      .select(['o.status', 'c.bsuid'])
+      .where('o.tenant_id', '=', store.tenantId)
+      .where('c.bsuid', '=', `web:${sessionId}`)
+      .executeTakeFirstOrThrow();
+    expect(order.status).toBe('confirmed');
+
+    const messages = await db
+      .selectFrom('messages')
+      .select(['direction', 'status'])
+      .where('tenant_id', '=', store.tenantId)
+      .orderBy('created_at')
+      .execute();
+    expect(messages.filter((m) => m.direction === 'out')).toHaveLength(2);
+    expect(messages.every((m) => m.status !== 'received')).toBe(true);
+  });
+
+  it('corta al llegar al máximo de mensajes de la sesión', async () => {
+    const sessionId = randomUUID();
+    for (let i = 0; i < 3; i += 1) await demoChat(deps, { sessionId, text: 'nada que exista' });
+    const capped = await demoChat(deps, { sessionId, text: 'otra' });
+    expect(capped).toEqual({ reply: { kind: 'text', body: SESSION_CAP_REPLY }, remaining: 0 });
+  });
+
+  it('el botón de otra sesión no confirma el pedido ajeno', async () => {
+    const owner1 = randomUUID();
+    const first = await demoChat(deps, { sessionId: owner1, text: 'Coca-Cola' });
+    const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
+    const stranger = await demoChat(deps, { sessionId: randomUUID(), choice: confirm?.id });
+    expect(stranger.reply.body).not.toMatch(/confirmado/);
+  });
+});

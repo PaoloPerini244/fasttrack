@@ -1,4 +1,9 @@
-import { HEALTH_PATH, WHATSAPP_WEBHOOK_PATH, type HealthResponse } from '@fasttrack/shared';
+import {
+  DEMO_CHAT_PATH,
+  HEALTH_PATH,
+  WHATSAPP_WEBHOOK_PATH,
+  type HealthResponse,
+} from '@fasttrack/shared';
 import { timingSafeEqual } from 'node:crypto';
 import express, { type Express } from 'express';
 
@@ -10,6 +15,8 @@ import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
 import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
 import { countRoutes } from '../modules/counts/routes.js';
+import { demoChatRoutes } from '../modules/demo-chat/routes.js';
+import type { DemoChatDeps } from '../modules/demo-chat/service.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { mcpRoutes } from '../modules/mcp/server.js';
 import { createMemoryStorage, type FileStorage } from '../modules/files/storage.js';
@@ -47,6 +54,8 @@ export interface AppDeps {
   internalSecret?: string;
   /** Procesa los eventos del webhook que guardó el Worker (solo con los trabajos en el proceso). */
   drainWebhook?: () => Promise<DrainResult>;
+  /** Chat público «Probá el bot» (sin LLM, responde 503). */
+  demoChat?: DemoChatDeps;
   /** Mail del usuario de solo lectura de la demo pública. */
   demoViewerEmail?: string;
   /** Commit desplegado, para /health. */
@@ -73,6 +82,7 @@ export function createApp({
   internalSecret,
   drainWebhook,
   demoViewerEmail,
+  demoChat: demoChatDeps,
   version,
 }: AppDeps): Express {
   const app = express();
@@ -138,6 +148,7 @@ export function createApp({
     '/v1/auth',
     authRoutes(db, { secureCookies, ...(demoViewerEmail ? { demoViewerEmail } : {}) }),
   );
+  app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));
   app.use('/v1/users', userRoutes(db));
   app.use('/v1', branchRoutes(db));
   app.use('/v1/catalog', catalogRoutes(db));

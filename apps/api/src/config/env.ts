@@ -53,6 +53,10 @@ const envSchema = z
     DEMO_VIEWER_EMAIL: z.email().optional(),
     // Tope diario de gasto en Claude (USD): pasado el tope, el bot contesta un mensaje fijo.
     BOT_DAILY_BUDGET_USD: z.coerce.number().positive().default(1),
+    // Chat público «Probá el bot» (negocio de la demo). BOT_FAKE_LLM: bot falso para el CI.
+    DEMO_TENANT_SLUG: z.string().min(1).default('demo'),
+    DEMO_CHAT_MAX_PER_SESSION: z.coerce.number().int().positive().default(20),
+    BOT_FAKE_LLM: z.stringbool().default(false),
     // Commit desplegado (Render lo carga solo): lo muestra /health para que el deploy lo espere.
     RENDER_GIT_COMMIT: z.string().min(1).optional(),
   })
@@ -63,6 +67,9 @@ const envSchema = z
       for (const key of missing) {
         ctx.addIssue({ code: 'custom', path: [key], message: 'falta (van todas las S3_*)' });
       }
+    }
+    if (env.NODE_ENV === 'production' && env.BOT_FAKE_LLM) {
+      ctx.addIssue({ code: 'custom', path: ['BOT_FAKE_LLM'], message: 'no va en producción' });
     }
     if (env.NODE_ENV === 'production' && !env.INTERNAL_SECRET) {
       ctx.addIssue({ code: 'custom', path: ['INTERNAL_SECRET'], message: 'falta en producción' });
