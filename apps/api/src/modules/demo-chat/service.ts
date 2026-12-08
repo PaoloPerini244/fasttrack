@@ -24,6 +24,8 @@ export interface DemoChatDeps {
 
 export const SESSION_CAP_REPLY =
   'Llegaste al máximo de mensajes de esta demo. Recargá la página para empezar otra conversación.';
+export const LLM_DOWN_REPLY =
+  'El bot no está disponible en este momento. Probá de nuevo en un rato.';
 export const WEB_CUSTOMER_PREFIX = 'web:';
 
 export async function demoChat(
@@ -113,7 +115,11 @@ export async function demoChat(
       body: body ?? null,
       choice: req.choice ?? null,
     },
-  );
+  ).catch((error: unknown) => {
+    // Claude caído o sin saldo: se contesta igual (y queda en el log), sin un 500 en la demo.
+    deps.logger?.error({ err: error }, 'El bot del chat web falló');
+    return { reply: { kind: 'text', body: LLM_DOWN_REPLY } as const, trace: [] };
+  });
   const sentAt = new Date();
   await db
     .insertInto('messages')
