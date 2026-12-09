@@ -81,3 +81,40 @@ export const demoCatalogResponseSchema = z.object({
   categories: z.array(z.object({ id: z.uuid(), name: z.string() })),
 });
 export type DemoCatalogResponse = z.infer<typeof demoCatalogResponseSchema>;
+
+// Vista doble de la demo: lo que ve el negocio de la sesión del chat (solo lectura).
+
+export const DEMO_BUSINESS_VIEW_PATH = '/v1/demo/business-view';
+
+export const demoBusinessViewQuerySchema = z.object({ sessionId: z.uuid() });
+
+export const demoBusinessOrderSchema = z.object({
+  id: z.uuid(),
+  number: z.number().int(),
+  /** `cart` mientras el bot arma el pedido; después, los estados del panel. */
+  status: z.string(),
+  fulfillment: z.enum(['delivery', 'pickup']),
+  scheduledFor: z.string().nullable(),
+  reservedUntil: z.coerce.date().nullable(),
+  total: z.number().nullable(),
+  zone: z.string().nullable(),
+  updatedAt: z.coerce.date(),
+  lines: z.array(z.object({ productId: z.uuid(), product: z.string(), quantity: z.number() })),
+});
+export type DemoBusinessOrder = z.infer<typeof demoBusinessOrderSchema>;
+
+export const demoBusinessStockSchema = z.object({
+  productId: z.uuid(),
+  product: z.string(),
+  unit: z.string(),
+  onHand: z.number(),
+  reserved: z.number(),
+  available: z.number(),
+});
+export type DemoBusinessStock = z.infer<typeof demoBusinessStockSchema>;
+
+export const demoBusinessViewSchema = z.object({
+  orders: z.array(demoBusinessOrderSchema),
+  stock: z.array(demoBusinessStockSchema),
+});
+export type DemoBusinessView = z.infer<typeof demoBusinessViewSchema>;

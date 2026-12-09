@@ -1,4 +1,5 @@
 import {
+  DEMO_BUSINESS_VIEW_PATH,
   DEMO_CATALOG_PATH,
   DEMO_CHAT_PATH,
   HEALTH_PATH,
@@ -14,6 +15,7 @@ import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
 import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
 import { countRoutes } from '../modules/counts/routes.js';
+import { demoBusinessViewRoutes } from '../modules/demo-chat/business-view.js';
 import { demoCatalogRoutes } from '../modules/demo-chat/catalog.js';
 import { demoChatRoutes } from '../modules/demo-chat/routes.js';
 import type { DemoChatDeps } from '../modules/demo-chat/service.js';
@@ -130,6 +132,7 @@ export function createApp({
   );
   app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));
   app.use(DEMO_CATALOG_PATH, demoCatalogRoutes(db, demoTenantSlug));
+  app.use(DEMO_BUSINESS_VIEW_PATH, demoBusinessViewRoutes(db, demoTenantSlug));
   app.use('/v1/users', userRoutes(db));
   app.use('/v1', branchRoutes(db));
   app.use('/v1/catalog', catalogRoutes(db));

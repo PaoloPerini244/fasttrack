@@ -6,6 +6,7 @@ import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
 import { createDemoStore, type DemoStore } from '../../src/modules/bot/demo-store.js';
 import { createFakeLlm } from '../../src/modules/bot/fake-llm.js';
+import { demoBusinessView } from '../../src/modules/demo-chat/business-view.js';
 import { demoCatalog } from '../../src/modules/demo-chat/catalog.js';
 import {
   demoChat,
@@ -116,6 +117,55 @@ describe('chat web de la demo', () => {
     const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
     const stranger = await demoChat(deps, { sessionId: randomUUID(), choice: confirm?.id });
     expect(stranger.reply.body).not.toMatch(/confirmado/);
+  });
+});
+
+describe('vista del negocio de la demo', () => {
+  it('muestra el carrito y la reserva de la sesión con el stock de sus productos', async () => {
+    const sessionId = randomUUID();
+    const slug = deps.tenantSlug;
+    expect(await demoBusinessView(db, slug, { sessionId })).toEqual({ orders: [], stock: [] });
+
+    // «Pedir» desde el catálogo: el carrito ya se ve antes de confirmar.
+    const first = await demoChat(deps, { sessionId, text: 'quiero 3 Coca-Cola 2,25 l' });
+    const cart = await demoBusinessView(db, slug, { sessionId });
+    expect(cart.orders).toHaveLength(1);
+    expect(cart.orders[0]).toMatchObject({ status: 'cart', fulfillment: 'delivery' });
+    expect(cart.orders[0]?.lines).toEqual([
+      expect.objectContaining({ product: 'Coca-Cola 2,25 l', quantity: 3 }),
+    ]);
+    const before = cart.stock.find((s) => s.product === 'Coca-Cola 2,25 l');
+    expect(before).toBeDefined();
+
+    const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
+    await demoChat(deps, { sessionId, choice: confirm?.id });
+    const view = await demoBusinessView(db, slug, { sessionId });
+    expect(view.orders[0]?.status).toBe('confirmed');
+    const after = view.stock.find((s) => s.product === 'Coca-Cola 2,25 l');
+    // Otros tests reservan en el mismo negocio: alcanza con que lo de esta sesión sume.
+    expect(after?.reserved).toBeGreaterThanOrEqual((before?.reserved ?? 0) + 3);
+    expect(after?.available).toBe(Math.max(0, (after?.onHand ?? 0) - (after?.reserved ?? 0)));
+    expect(Object.keys(after ?? {})).not.toContain('avgCost');
+  });
+
+  it('nunca muestra los pedidos de otra sesión', async () => {
+    const mine = randomUUID();
+    await demoChat(deps, { sessionId: randomUUID(), text: 'Coca-Cola' });
+    await demoChat(deps, { sessionId: mine, text: 'nada que exista' });
+    expect(await demoBusinessView(db, deps.tenantSlug, { sessionId: mine })).toEqual({
+      orders: [],
+      stock: [],
+    });
+  });
+
+  it('valida la sesión y no cruza negocios', async () => {
+    await expect(demoBusinessView(db, deps.tenantSlug, { sessionId: 'x' })).rejects.toThrow();
+    const sessionId = randomUUID();
+    await demoChat(deps, { sessionId, text: 'Coca-Cola' });
+    expect(await demoBusinessView(db, `otro-${run}`, { sessionId })).toEqual({
+      orders: [],
+      stock: [],
+    });
   });
 });
 

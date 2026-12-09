@@ -1,13 +1,28 @@
 import { AppstoreOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons';
 import type { DemoChatReply } from '@fasttrack/shared';
 import { DEMO_CHAT_MAX_CHARS } from '@fasttrack/shared';
-import { Alert, Button, Card, Flex, Input, Space, Typography, theme } from 'antd';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  Alert,
+  Button,
+  Card,
+  Col,
+  Flex,
+  Grid,
+  Input,
+  Row,
+  Space,
+  Tabs,
+  Typography,
+  theme,
+} from 'antd';
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { errorMessage } from '../api/client.js';
-import { useDemoChat } from '../api/demo-chat.js';
+import { DEMO_BUSINESS_VIEW_KEY, useDemoChat } from '../api/demo-chat.js';
 import { AppShell } from '../components/app-shell.js';
 import { ChatCatalog } from './chat-catalog.js';
+import { DemoBusinessPanel } from './demo-business-panel.js';
 
 interface ChatMessage {
   from: 'user' | 'bot';
@@ -51,7 +66,10 @@ function formatted(body: string): ReactNode {
     );
 }
 
-/** «Probá el bot»: el bot de pedidos desde la web, sin login, contra el negocio de la demo. */
+/**
+ * «Probá el bot», vista doble: a la izquierda el chat del cliente (con el catálogo) y a la derecha
+ * el sistema del negocio con lo que pasa en el chat. En el celular, dos pestañas.
+ */
 export function ChatPage() {
   const { token } = theme.useToken();
   const [session] = useState(sessionId);
@@ -66,6 +84,9 @@ export function ChatPage() {
   const [ordered, setOrdered] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const chat = useDemoChat();
+  const queryClient = useQueryClient();
+  const wide = Grid.useBreakpoint().lg === true;
+  const [tab, setTab] = useState('cliente');
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -91,6 +112,8 @@ export function ChatPage() {
           setRemaining(left);
           if ('choice' in input && input.choice.startsWith('confirmar:')) setOrdered(true);
           setMessages((m) => [...m, { from: 'bot', body: reply.body, buttons: reply.buttons }]);
+          // El panel del negocio se pone al día apenas contesta el bot (además del polling).
+          void queryClient.invalidateQueries({ queryKey: DEMO_BUSINESS_VIEW_KEY });
         },
       },
     );
@@ -135,8 +158,133 @@ export function ChatPage() {
 
   const done = remaining === 0;
 
+  const chatSide = (
+    <Flex vertical gap="middle">
+      <Card styles={{ body: { padding: 0 } }}>
+        <div
+          ref={logRef}
+          role="log"
+          aria-live="polite"
+          aria-label="Conversación con el bot"
+          tabIndex={0}
+          style={{ height: 'min(55vh, 520px)', overflowY: 'auto', padding: 16 }}
+        >
+          <Flex vertical gap="middle">
+            {messages.map(bubble)}
+            {chat.isPending && (
+              <Typography.Text type="secondary" aria-live="polite">
+                El bot está escribiendo…
+              </Typography.Text>
+            )}
+          </Flex>
+        </div>
+        <Flex
+          vertical
+          gap="small"
+          style={{ padding: 16, borderTop: `1px solid ${token.colorBorderSecondary}` }}
+        >
+          {chat.isError && <Alert type="error" showIcon title={errorMessage(chat.error)} />}
+          {messages.length === 1 && (
+            <Space wrap>
+              {SUGGESTIONS.map((s) => (
+                <Button
+                  key={s}
+                  size="small"
+                  onClick={() => {
+                    send({ text: s });
+                  }}
+                >
+                  {s}
+                </Button>
+              ))}
+            </Space>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send({ text });
+            }}
+          >
+            <Space.Compact block>
+              <Input
+                aria-label="Tu mensaje"
+                placeholder={done ? 'Llegaste al máximo de mensajes' : 'Escribí tu pedido…'}
+                value={text}
+                maxLength={DEMO_CHAT_MAX_CHARS}
+                disabled={done}
+                onChange={(e) => {
+                  setText(e.target.value);
+                }}
+              />
+              <Button
+                type="primary"
+                htmlType="submit"
+                icon={<SendOutlined />}
+                loading={chat.isPending}
+                disabled={done || !text.trim()}
+              >
+                Enviar
+              </Button>
+            </Space.Compact>
+          </form>
+          <Flex justify="space-between" align="center" gap="small" wrap>
+            <Button
+              icon={<AppstoreOutlined />}
+              onClick={() => {
+                setCatalogOpen(true);
+              }}
+            >
+              Ver catálogo
+            </Button>
+            {remaining !== undefined && (
+              <Typography.Text type="secondary">Te quedan {remaining} mensajes.</Typography.Text>
+            )}
+          </Flex>
+        </Flex>
+      </Card>
+      <ChatCatalog
+        open={catalogOpen}
+        disabled={done || chat.isPending}
+        onClose={() => {
+          setCatalogOpen(false);
+        }}
+        onOrder={(t) => {
+          setCatalogOpen(false);
+          send({ text: t });
+        }}
+      />
+      {ordered && (
+        <Alert
+          type="success"
+          showIcon
+          title="Tu pedido ya está en el sistema del negocio"
+          description={
+            wide ? (
+              'Miralo a la derecha, en «Sistema del negocio».'
+            ) : (
+              <>
+                Miralo en la pestaña{' '}
+                <Button
+                  type="link"
+                  style={{ padding: 0, height: 'auto' }}
+                  onClick={() => {
+                    setTab('negocio');
+                  }}
+                >
+                  Negocio
+                </Button>
+                .
+              </>
+            )
+          }
+        />
+      )}
+    </Flex>
+  );
+  const businessSide = <DemoBusinessPanel sessionId={session} />;
+
   return (
-    <AppShell maxWidth={720}>
+    <AppShell maxWidth={1280}>
       <Flex vertical gap="middle">
         <div>
           <Typography.Title level={2} style={{ marginBottom: 4 }}>
@@ -144,118 +292,27 @@ export function ChatPage() {
           </Typography.Title>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
             El bot de pedidos, con Gemini: busca en el catálogo y el stock reales, arma el carrito y
-            crea el pedido en el panel. Los datos de la demo se reinician todos los días y el pago
-            no es real.
+            reserva. Al lado, el sistema del negocio muestra lo mismo en tiempo real. Los datos de
+            la demo se reinician todos los días y el pago no es real.
           </Typography.Paragraph>
         </div>
-        <Card styles={{ body: { padding: 0 } }}>
-          <div
-            ref={logRef}
-            role="log"
-            aria-live="polite"
-            aria-label="Conversación con el bot"
-            tabIndex={0}
-            style={{ height: 'min(55vh, 520px)', overflowY: 'auto', padding: 16 }}
-          >
-            <Flex vertical gap="middle">
-              {messages.map(bubble)}
-              {chat.isPending && (
-                <Typography.Text type="secondary" aria-live="polite">
-                  El bot está escribiendo…
-                </Typography.Text>
-              )}
-            </Flex>
-          </div>
-          <Flex
-            vertical
-            gap="small"
-            style={{ padding: 16, borderTop: `1px solid ${token.colorBorderSecondary}` }}
-          >
-            {chat.isError && <Alert type="error" showIcon title={errorMessage(chat.error)} />}
-            {messages.length === 1 && (
-              <Space wrap>
-                {SUGGESTIONS.map((s) => (
-                  <Button
-                    key={s}
-                    size="small"
-                    onClick={() => {
-                      send({ text: s });
-                    }}
-                  >
-                    {s}
-                  </Button>
-                ))}
-              </Space>
-            )}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                send({ text });
-              }}
-            >
-              <Space.Compact block>
-                <Input
-                  aria-label="Tu mensaje"
-                  placeholder={done ? 'Llegaste al máximo de mensajes' : 'Escribí tu pedido…'}
-                  value={text}
-                  maxLength={DEMO_CHAT_MAX_CHARS}
-                  disabled={done}
-                  onChange={(e) => {
-                    setText(e.target.value);
-                  }}
-                />
-                <Button
-                  type="primary"
-                  htmlType="submit"
-                  icon={<SendOutlined />}
-                  loading={chat.isPending}
-                  disabled={done || !text.trim()}
-                >
-                  Enviar
-                </Button>
-              </Space.Compact>
-            </form>
-            <Flex justify="space-between" align="center" gap="small" wrap>
-              <Button
-                icon={<AppstoreOutlined />}
-                onClick={() => {
-                  setCatalogOpen(true);
-                }}
-              >
-                Ver catálogo
-              </Button>
-              {remaining !== undefined && (
-                <Typography.Text type="secondary">Te quedan {remaining} mensajes.</Typography.Text>
-              )}
-            </Flex>
-          </Flex>
-        </Card>
-        <ChatCatalog
-          open={catalogOpen}
-          disabled={done || chat.isPending}
-          onClose={() => {
-            setCatalogOpen(false);
-          }}
-          onOrder={(t) => {
-            setCatalogOpen(false);
-            send({ text: t });
-          }}
-        />
-        {ordered && (
-          <Alert
-            type="success"
-            showIcon
-            title="Tu pedido ya está en el panel"
-            description={
-              <>
-                Entrá con «Ver la demo» y abrí <strong>Pedidos</strong>.{' '}
-                <Link to="/entrar">Ver el pedido en el panel</Link>
-              </>
-            }
+        {wide ? (
+          <Row gutter={24} align="top">
+            <Col span={12}>{chatSide}</Col>
+            <Col span={12}>{businessSide}</Col>
+          </Row>
+        ) : (
+          <Tabs
+            activeKey={tab}
+            onChange={setTab}
+            items={[
+              { key: 'cliente', label: 'Cliente', children: chatSide },
+              { key: 'negocio', label: 'Negocio', children: businessSide },
+            ]}
           />
         )}
         <Typography.Text type="secondary">
-          ¿Querés ver el otro lado? <Link to="/entrar">Entrá al panel de la demo</Link> (solo
+          ¿Querés ver el panel completo? <Link to="/entrar">Entrá al panel de la demo</Link> (solo
           lectura).
         </Typography.Text>
       </Flex>

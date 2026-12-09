@@ -1,6 +1,8 @@
 import {
+  DEMO_BUSINESS_VIEW_PATH,
   DEMO_CATALOG_PATH,
   DEMO_CHAT_PATH,
+  demoBusinessViewSchema,
   demoCatalogResponseSchema,
   demoChatResponseSchema,
   type DemoCatalogQuery,
@@ -34,5 +36,20 @@ export function useDemoChat() {
         body,
         schema: demoChatResponseSchema,
       }),
+  });
+}
+
+export const DEMO_BUSINESS_VIEW_KEY = ['demo-business-view'] as const;
+
+/** El lado del negocio de la vista doble: los pedidos de esta sesión y su stock, cada 3 s. */
+export function useDemoBusinessView(sessionId: string) {
+  return useQuery({
+    queryKey: [...DEMO_BUSINESS_VIEW_KEY, sessionId],
+    queryFn: () =>
+      apiRequest(
+        `${DEMO_BUSINESS_VIEW_PATH.replace(/^\/v1/, '')}?sessionId=${encodeURIComponent(sessionId)}`,
+        { schema: demoBusinessViewSchema },
+      ),
+    refetchInterval: 3_000,
   });
 }

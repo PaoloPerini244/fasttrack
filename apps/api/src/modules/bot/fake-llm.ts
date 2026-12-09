@@ -48,6 +48,8 @@ export function createFakeLlm(): LlmClient {
                   {
                     texto: asked
                       .replace(SYSTEM_LINES, '')
+                      // «Pedir» del catálogo: «quiero N <producto>».
+                      .replace(/^quiero\s+[\d.,]+\s+/i, '')
                       .replace(/[,.]?\s*(?:(?:la|lo|para)\s+)?retir\w*/gi, '')
                       .trim(),
                   },
