@@ -99,6 +99,7 @@ async function localTarget(): Promise<Target> {
     async create(params) {
       let waited = 0;
       let limited = 0;
+      let overloaded = 0;
       for (;;) {
         const recent = calls.filter((t) => t > Date.now() - 60_000);
         if (recent.length >= 15) {
@@ -112,7 +113,16 @@ async function localTarget(): Promise<Target> {
           waits.push(waited);
           return response;
         } catch (error) {
-          if (!(error instanceof GeminiError && error.status === 429)) throw error;
+          if (!(error instanceof GeminiError)) throw error;
+          // 503 «high demand»: la saturación es de Google, no del bot; se espera y se reintenta
+          // (el cliente ya hizo su reintento inmediato).
+          if (error.status === 503 && ++overloaded <= 4) {
+            console.log(`  503 de la IA (saturada): espero 20 s`);
+            await sleep(20_000);
+            waited += 20_000;
+            continue;
+          }
+          if (error.status !== 429) throw error;
           const ms = retryDelayMs(error.message);
           // Sin «retryDelay» no es la cuota por minuto (tope diario o saturación): no se espera
           // para siempre.
