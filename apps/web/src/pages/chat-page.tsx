@@ -1,4 +1,4 @@
-import { RobotOutlined, SendOutlined } from '@ant-design/icons';
+import { AppstoreOutlined, RobotOutlined, SendOutlined } from '@ant-design/icons';
 import type { DemoChatReply } from '@fasttrack/shared';
 import { DEMO_CHAT_MAX_CHARS } from '@fasttrack/shared';
 import { Alert, Button, Card, Flex, Input, Space, Typography, theme } from 'antd';
@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { errorMessage } from '../api/client.js';
 import { useDemoChat } from '../api/demo-chat.js';
 import { AppShell } from '../components/app-shell.js';
+import { ChatCatalog } from './chat-catalog.js';
 
 interface ChatMessage {
   from: 'user' | 'bot';
@@ -63,6 +64,7 @@ export function ChatPage() {
   const [text, setText] = useState('');
   const [remaining, setRemaining] = useState<number>();
   const [ordered, setOrdered] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const chat = useDemoChat();
   const logRef = useRef<HTMLDivElement>(null);
 
@@ -213,11 +215,32 @@ export function ChatPage() {
                 </Button>
               </Space.Compact>
             </form>
-            {remaining !== undefined && (
-              <Typography.Text type="secondary">Te quedan {remaining} mensajes.</Typography.Text>
-            )}
+            <Flex justify="space-between" align="center" gap="small" wrap>
+              <Button
+                icon={<AppstoreOutlined />}
+                onClick={() => {
+                  setCatalogOpen(true);
+                }}
+              >
+                Ver catálogo
+              </Button>
+              {remaining !== undefined && (
+                <Typography.Text type="secondary">Te quedan {remaining} mensajes.</Typography.Text>
+              )}
+            </Flex>
           </Flex>
         </Card>
+        <ChatCatalog
+          open={catalogOpen}
+          disabled={done || chat.isPending}
+          onClose={() => {
+            setCatalogOpen(false);
+          }}
+          onOrder={(t) => {
+            setCatalogOpen(false);
+            send({ text: t });
+          }}
+        />
         {ordered && (
           <Alert
             type="success"
