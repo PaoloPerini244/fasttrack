@@ -56,6 +56,11 @@ jobs:
           DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
         run: pnpm db:migrate
 
+      - name: Stock inicial de la demo (branch main, idempotente)
+        env:
+          DATABASE_URL_OWNER: ${{ secrets.DATABASE_URL_OWNER }}
+        run: pnpm --filter @fasttrack/api demo:stock
+
       - name: La demo vuelve a la base limpia, ya migrada
         run: npx --yes neonctl@2 branches reset demo --parent --project-id "$NEON_PROJECT_ID"
 

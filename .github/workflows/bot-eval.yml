@@ -1,12 +1,19 @@
 name: Bot eval
 
-# Set de conversaciones del bot con Gemini de verdad (`pnpm bot:eval`), contra un Postgres de servicio.
-# Solo a mano: cuesta centavos por modelo. Usa el secreto GEMINI_API_KEY del repo.
+# Caja negra del bot (`pnpm bot:eval`). local: el bot con Gemini de verdad contra un Postgres de
+# servicio (secreto GEMINI_API_KEY). remote: la demo publicada de punta a punta (Worker, Render, base
+# e IA); despierta a Render antes de medir. Solo a mano (gasta cuota de Gemini). Falla si no pasan
+# todos los casos o el p95 supera 5 s; el informe queda como artefacto.
 on:
   workflow_dispatch:
     inputs:
+      target:
+        description: Destino
+        type: choice
+        options: [local, remote]
+        default: local
       models:
-        description: Modelos a comparar (JSON)
+        description: Modelos a comparar (JSON, solo local)
         default: '["gemini-3.5-flash-lite"]'
 
 permissions:
@@ -42,8 +49,26 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Rol de la API
+        if: inputs.target == 'local'
         run: psql "$TEST_DATABASE_URL_OWNER" -v ON_ERROR_STOP=1 -f scripts/ci-rol-app.sql
-      - name: Eval con ${{ matrix.model }}
+      - name: Despertar Render (remoto)
+        if: inputs.target == 'remote'
+        run: |
+          for i in $(seq 1 12); do
+            curl -fsS -o /dev/null https://fasttrack.paoloperini.dev/api/health && exit 0
+            sleep 10
+          done
+          exit 1
+      - name: Eval ${{ inputs.target }} con ${{ matrix.model }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-        run: pnpm --filter @fasttrack/api bot:eval --model ${{ matrix.model }}
+        run: >-
+          pnpm --filter @fasttrack/api bot:eval --target ${{ inputs.target }}
+          ${{ inputs.target == 'local' && format('--model {0}', matrix.model) || '' }}
+      - name: Informe
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: bot-eval-${{ inputs.target }}-${{ matrix.model }}
+          path: apps/api/eval-results/
+          if-no-files-found: ignore

@@ -21,7 +21,7 @@ import { createDb, type Db } from '../db/index.js';
 import { createMigrator } from '../db/migrator.js';
 import { respond, type LlmClient } from '../modules/bot/bot.js';
 import { createDemoStore, storeMessage, type DemoKey } from '../modules/bot/demo-store.js';
-import { EVAL_CASES, type EvalCase } from '../modules/bot/eval-cases.js';
+import { EVAL_CASES, remoteCase, type EvalCase } from '../modules/bot/eval-cases.js';
 import {
   compareRuns,
   retryDelayMs,
@@ -346,7 +346,9 @@ function previousReport(file: string): RunReport | undefined {
 
 const t = target === 'remote' ? remoteTarget() : await localTarget();
 try {
-  const cases = EVAL_CASES.filter((c) => !only || c.name.includes(only));
+  const cases = EVAL_CASES.filter((c) => !only || c.name.includes(only)).map((c) =>
+    target === 'remote' ? remoteCase(c) : c,
+  );
   const reports: CaseReport[] = [];
   console.log(
     `Caja negra · ${target}${target === 'remote' ? ` (${url})` : ''} · ${cases.length} casos`,

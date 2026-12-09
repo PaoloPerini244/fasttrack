@@ -17,7 +17,8 @@
     "reports:sample": "tsx src/scripts/reportes-ejemplo.ts",
     "jobs:run": "tsx src/scripts/correr-trabajos.ts",
     "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts",
-    "bot:eval": "tsx src/scripts/bot-eval.ts"
+    "bot:eval": "tsx src/scripts/bot-eval.ts",
+    "demo:stock": "tsx src/scripts/stock-demo.ts"
   },
   "dependencies": {
     "@fasttrack/shared": "workspace:*",
