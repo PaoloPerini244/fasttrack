@@ -86,8 +86,14 @@ export async function checkDemoInvite(
       .where('tenant_id', '=', tenantId)
       .where('code_hash', '=', codeHash)
       .executeTakeFirst());
-  // Con `consume`, si el update no devolvió nada la invitación no sirve aunque exista.
-  const error = rejection(found, now) ?? (consume && !invite ? rejection(undefined, now) : null);
+  // Si el update descontó el mensaje, la invitación servía (aunque ahora quede en cero). Si no
+  // devolvió nada, no sirve aunque la lectura de después la vea bien (otra pestaña gastó el último).
+  const error = invite
+    ? null
+    : (rejection(found, now) ??
+      (consume
+        ? new AppError(403, 'demo_code_exhausted', 'El código ya usó todos sus mensajes')
+        : null));
   if (error) {
     if (!found) await store.hit(failKey, FAILS.windowMs);
     throw error;
