@@ -5,6 +5,7 @@ import dayjs from 'dayjs';
 import { useEffect, useRef, useState } from 'react';
 import { errorMessage } from '../api/client.js';
 import { useDemoBusinessView } from '../api/demo-chat.js';
+import { ScrollRegion } from '../components/scroll-region.js';
 import { changedProducts, diffOrders, statusText } from './demo-business-view.js';
 import { expiresIn, isUrgent } from './reservations-view.js';
 import { formatMoney, formatQty } from './stock-forms.js';
@@ -98,88 +99,94 @@ export function DemoBusinessPanel({ sessionId }: { sessionId: string }) {
       </span>
       {view.isError && <Alert type="error" showIcon title={errorMessage(view.error)} />}
       <Card size="small" title="Reservados y pedidos">
-        <Table<DemoBusinessOrder>
-          size="small"
-          rowKey="id"
-          loading={view.isPending}
-          dataSource={orders ?? []}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Todavía no pediste nada: probá desde el chat o el catálogo.' }}
-          onRow={(o) => rowStyle(highlighted.includes(o.id))}
-          columns={[
-            { title: 'Pedido', key: 'number', render: (_, o) => `#${String(o.number)}` },
-            {
-              title: 'Estado',
-              key: 'status',
-              render: (_, o) => <Tag color={STATUS_COLOR[o.status] ?? 'blue'}>{statusText(o)}</Tag>,
-            },
-            {
-              title: 'Entrega',
-              key: 'fulfillment',
-              render: (_, o) =>
-                o.fulfillment === 'pickup' ? 'Retiro' : `Envío${o.zone ? ` · ${o.zone}` : ''}`,
-            },
-            {
-              title: 'Día',
-              key: 'day',
-              render: (_, o) => (o.scheduledFor ? dayjs(o.scheduledFor).format('ddd DD/MM') : '—'),
-            },
-            {
-              title: 'Vence',
-              key: 'until',
-              render: (_, o) => {
-                const open = o.status === 'confirmed' && o.fulfillment === 'pickup';
-                const text = open ? expiresIn(o.reservedUntil, now) : null;
-                if (!text) return '—';
-                return isUrgent(o.reservedUntil, now) ? (
-                  <Typography.Text type="warning">{text}</Typography.Text>
-                ) : (
-                  text
-                );
+        <ScrollRegion label="Reservados y pedidos" minWidth={640}>
+          <Table<DemoBusinessOrder>
+            size="small"
+            rowKey="id"
+            loading={view.isPending}
+            dataSource={orders ?? []}
+            pagination={false}
+            locale={{ emptyText: 'Todavía no pediste nada: probá desde el chat o el catálogo.' }}
+            onRow={(o) => rowStyle(highlighted.includes(o.id))}
+            columns={[
+              { title: 'Pedido', key: 'number', render: (_, o) => `#${String(o.number)}` },
+              {
+                title: 'Estado',
+                key: 'status',
+                render: (_, o) => (
+                  <Tag color={STATUS_COLOR[o.status] ?? 'blue'}>{statusText(o)}</Tag>
+                ),
               },
-            },
-            {
-              title: 'Productos',
-              key: 'lines',
-              render: (_, o) => o.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
-            },
-            {
-              title: 'Total',
-              key: 'total',
-              align: 'right',
-              render: (_, o) => (o.total === null ? '—' : formatMoney(String(o.total))),
-            },
-          ]}
-        />
+              {
+                title: 'Entrega',
+                key: 'fulfillment',
+                render: (_, o) =>
+                  o.fulfillment === 'pickup' ? 'Retiro' : `Envío${o.zone ? ` · ${o.zone}` : ''}`,
+              },
+              {
+                title: 'Día',
+                key: 'day',
+                render: (_, o) =>
+                  o.scheduledFor ? dayjs(o.scheduledFor).format('ddd DD/MM') : '—',
+              },
+              {
+                title: 'Vence',
+                key: 'until',
+                render: (_, o) => {
+                  const open = o.status === 'confirmed' && o.fulfillment === 'pickup';
+                  const text = open ? expiresIn(o.reservedUntil, now) : null;
+                  if (!text) return '—';
+                  return isUrgent(o.reservedUntil, now) ? (
+                    <Typography.Text type="warning">{text}</Typography.Text>
+                  ) : (
+                    text
+                  );
+                },
+              },
+              {
+                title: 'Productos',
+                key: 'lines',
+                render: (_, o) =>
+                  o.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
+              },
+              {
+                title: 'Total',
+                key: 'total',
+                align: 'right',
+                render: (_, o) => (o.total === null ? '—' : formatMoney(String(o.total))),
+              },
+            ]}
+          />
+        </ScrollRegion>
       </Card>
       <Card size="small" title="Stock de tu pedido">
-        <Table<DemoBusinessStock>
-          size="small"
-          rowKey="productId"
-          loading={view.isPending}
-          dataSource={view.data?.stock ?? []}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          locale={{ emptyText: 'Acá vas a ver el stock de los productos que pidas.' }}
-          onRow={(s) => rowStyle(products.has(s.productId))}
-          columns={[
-            { title: 'Producto', dataIndex: 'product' },
-            { title: 'En mano', key: 'onHand', align: 'right', render: (_, s) => qty(s.onHand) },
-            {
-              title: 'Reservado',
-              key: 'reserved',
-              align: 'right',
-              render: (_, s) => qty(s.reserved),
-            },
-            {
-              title: 'Disponible',
-              key: 'available',
-              align: 'right',
-              render: (_, s) => <strong>{qty(s.available)}</strong>,
-            },
-          ]}
-        />
+        <ScrollRegion label="Stock de tu pedido" minWidth={420}>
+          <Table<DemoBusinessStock>
+            size="small"
+            rowKey="productId"
+            loading={view.isPending}
+            dataSource={view.data?.stock ?? []}
+            pagination={false}
+            locale={{ emptyText: 'Acá vas a ver el stock de los productos que pidas.' }}
+            onRow={(s) => rowStyle(products.has(s.productId))}
+            columns={[
+              { title: 'Producto', dataIndex: 'product' },
+              { title: 'En mano', key: 'onHand', align: 'right', render: (_, s) => qty(s.onHand) },
+              {
+                title: 'Reservado',
+                key: 'reserved',
+                align: 'right',
+                render: (_, s) => qty(s.reserved),
+              },
+              {
+                title: 'Disponible',
+                key: 'available',
+                align: 'right',
+                render: (_, s) => <strong>{qty(s.available)}</strong>,
+              },
+            ]}
+          />
+        </ScrollRegion>
       </Card>
     </Flex>
   );
