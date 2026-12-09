@@ -55,7 +55,16 @@ export interface BotResult {
   trace: TraceStep[];
   /** Herramientas que corrieron (para el set de prueba). */
   tools: string[];
-  usage?: { model: string; rounds: number; costUsd: number; ms: number };
+  usage?: BotUsage;
+}
+
+export interface BotUsage {
+  model: string;
+  rounds: number;
+  costUsd: number;
+  ms: number;
+  inputTokens: number;
+  outputTokens: number;
 }
 
 const HISTORY_LIMIT = 20;
@@ -458,6 +467,7 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
       tools.push(call.name);
       try {
         const result = await runTool(ctx, call.name, call.input as Record<string, unknown>);
+        trace.push({ step: `tool:${call.name}`, ms: at() });
         results.push({
           type: 'tool_result',
           tool_use_id: call.id,
@@ -465,6 +475,7 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
         });
       } catch (error) {
         if (!(error instanceof OrderError)) throw error;
+        trace.push({ step: `tool:${call.name}`, ms: at(), detail: error.code });
         results.push({
           type: 'tool_result',
           tool_use_id: call.id,
@@ -503,5 +514,17 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
     kind: 'text',
     body: guardOutput(text) || '¿Me lo repetís? No llegué a entenderte.',
   };
-  return { reply, trace, tools, usage: { model: deps.model, rounds, costUsd: cost, ms } };
+  return {
+    reply,
+    trace,
+    tools,
+    usage: {
+      model: deps.model,
+      rounds,
+      costUsd: cost,
+      ms,
+      inputTokens: totals.input_tokens,
+      outputTokens: totals.output_tokens,
+    },
+  };
 }

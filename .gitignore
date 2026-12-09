@@ -9,3 +9,4 @@ test-results/
 .DS_Store
 .dev.vars*
 .wrangler/
+apps/api/eval-results/

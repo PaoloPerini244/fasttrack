@@ -161,5 +161,11 @@ export async function demoChat(
         ? { kind: 'buttons', body: reply.body, buttons: reply.buttons }
         : { kind: 'text', body: reply.body },
     remaining,
+    ...(req.trace
+      ? {
+          trace: result.trace,
+          ...('usage' in result ? { usage: result.usage } : {}),
+        }
+      : {}),
   };
 }

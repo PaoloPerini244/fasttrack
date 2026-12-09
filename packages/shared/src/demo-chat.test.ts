@@ -17,4 +17,13 @@ describe('demoChatRequestSchema', () => {
       false,
     );
   });
+
+  it('la traza es opcional y booleana', () => {
+    expect(
+      demoChatRequestSchema.safeParse({ sessionId: id, text: 'hola', trace: true }).success,
+    ).toBe(true);
+    expect(
+      demoChatRequestSchema.safeParse({ sessionId: id, text: 'hola', trace: 'sí' }).success,
+    ).toBe(false);
+  });
 });

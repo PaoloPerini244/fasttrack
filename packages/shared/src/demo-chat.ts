@@ -17,6 +17,8 @@ export const demoChatRequestSchema = z
         /^(?:(?:confirmar|cancelar|mantener):[0-9a-f-]{36}|dia:[0-9a-f-]{36}:\d{4}-\d{2}-\d{2})$/,
       )
       .optional(),
+    /** Devolver la traza por paso y el uso de la IA (la caja negra `bot:eval --target remote`). */
+    trace: z.boolean().optional(),
   })
   .refine((b) => (b.text === undefined) !== (b.choice === undefined), {
     error: 'Mandá un texto o un botón',
@@ -31,6 +33,20 @@ export const demoChatResponseSchema = z.object({
   }),
   /** Mensajes que le quedan a esta sesión. */
   remaining: z.number().int().min(0),
+  /** Solo con `trace: true`: los pasos (ms acumulados desde que empezó la respuesta) y el uso. */
+  trace: z
+    .array(z.object({ step: z.string(), ms: z.number(), detail: z.string().optional() }))
+    .optional(),
+  usage: z
+    .object({
+      model: z.string(),
+      rounds: z.number(),
+      costUsd: z.number(),
+      ms: z.number(),
+      inputTokens: z.number(),
+      outputTokens: z.number(),
+    })
+    .optional(),
 });
 export type DemoChatResponse = z.infer<typeof demoChatResponseSchema>;
 export type DemoChatReply = DemoChatResponse['reply'];

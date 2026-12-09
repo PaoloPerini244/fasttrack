@@ -67,14 +67,17 @@ describe('chat web de la demo', () => {
 
   it('un visitante arma y confirma un pedido', async () => {
     const sessionId = randomUUID();
-    const first = await demoChat(deps, { sessionId, text: 'Coca-Cola' });
+    const first = await demoChat(deps, { sessionId, text: 'Coca-Cola', trace: true });
     expect(first.reply.kind).toBe('buttons');
+    expect(first.trace?.map((t) => t.step)).toContain('tool:buscar_productos');
+    expect(first.usage?.rounds).toBeGreaterThan(0);
     expect(first.reply.body).toMatch(/Coca-Cola 2,25 l/);
     expect(first.remaining).toBe(2);
 
     const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
     const done = await demoChat(deps, { sessionId, choice: confirm?.id });
     expect(done.reply.body).toMatch(/confirmado/);
+    expect(done.trace).toBeUndefined();
 
     const order = await db
       .selectFrom('orders as o')
