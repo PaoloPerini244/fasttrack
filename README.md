@@ -27,7 +27,9 @@ Sistema de **stock para tiendas e hipermercados** con un **bot de pedidos por ch
 
 En <https://fasttrack.paoloperini.dev>, con el botón **«Ver la demo (solo lectura)»**: catálogo, stock y los pedidos que llegan por el chat, sin poder cambiar nada. Los datos se reinician todos los días a las 6 (hora argentina).
 
-**Probá el bot** en <https://fasttrack.paoloperini.dev/probar>, sin login: el bot de pedidos con Gemini. Pedile algo («quiero 2 Coca-Cola de 2,25 para Palermo»), confirmá con el botón y después mirá el pedido en **Pedidos** con «Ver la demo». Tiene topes por sesión, por IP y un gasto diario máximo en la IA.
+**Probá el bot** en <https://fasttrack.paoloperini.dev/probar>: una vista doble con el chat del cliente a la izquierda y el sistema del negocio a la derecha. Abrí **«Ver catálogo»** (productos y precios, sin stock), tocá **«Pedir»** o escribile al bot («quiero 2 Coca-Cola de 2,25 para Palermo»), confirmá con el botón y mirá cómo la reserva y el stock reservado aparecen al lado en tiempo real. Tiene topes por sesión, por IP y un gasto diario máximo en la IA.
+
+![Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio](.github/media/vista-doble.gif)
 
 En el plan gratis la API duerme fuera del horario de la demo (8 a 21, hora argentina): el primer mensaje puede tardar hasta un minuto. Con la API despierta, el bot contesta en menos de 5 segundos.
 
