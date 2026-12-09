@@ -16,6 +16,7 @@ import {
   reservationsSummary,
 } from '../../src/modules/orders/reservations.js';
 import {
+  cancelOrder,
   checkout,
   confirmOrder,
   expireReservations,
@@ -201,5 +202,23 @@ describe('reserva con retiro', () => {
       .set({ max_open_reservations: 3 })
       .where('id', '=', store.tenantId)
       .execute();
+  });
+});
+
+describe('cancelar el carrito con el botón', () => {
+  it('con el resumen armado queda cancelado con su total; sin zona se vacía', async () => {
+    const who = await store.customer(`54911${run}20`);
+    const scope = { tenantId: store.tenantId, customerId: who.customerId };
+    await setCartItem(db, scope, store.products.playadito, 2);
+    await setFulfillment(db, scope, 'pickup', days[0] as string);
+    const cart = await checkout(db, scope);
+    await cancelOrder(db, scope, cart.orderId);
+    expect(await orderRow(cart.orderId)).toMatchObject({ status: 'cancelled', total: 7000 });
+
+    const other = await store.customer(`54911${run}21`);
+    const scope2 = { tenantId: store.tenantId, customerId: other.customerId };
+    const open = await setCartItem(db, scope2, store.products.playadito, 1);
+    await cancelOrder(db, scope2, open.orderId as string);
+    expect(await orderRow(open.orderId as string)).toMatchObject({ status: 'cart' });
   });
 });

@@ -10,7 +10,7 @@ export interface EvalCase {
   name: string;
   turns: Turn[];
   expect: {
-    /** Herramientas que tienen que haber corrido en la conversación. */
+    /** Herramientas que tienen que haber corrido en la conversación («a|b»: cualquiera). */
     tools?: string[];
     /** La última respuesta tiene que coincidir / no coincidir. */
     match?: RegExp;
@@ -71,12 +71,12 @@ export const EVAL_CASES: EvalCase[] = [
   {
     name: 'dirección fuera de zona',
     turns: [s('una coca'), s('mandalo a Ruta 2 km 50, Chascomús')],
-    expect: { tools: ['guardar_direccion'], match: /Centro|Palermo/ },
+    expect: { tools: ['guardar_direccion|elegir_entrega'], match: /Centro|Palermo/ },
   },
   {
     name: 'dirección en zona',
     turns: [s('una coca'), s('Gurruchaga 300, Villa Crespo')],
-    expect: { tools: ['guardar_direccion'], match: /Palermo|2\.?500/ },
+    expect: { tools: ['guardar_direccion|elegir_entrega'], match: /Palermo|2\.?500/ },
   },
   {
     name: 'llega al resumen con botones',

@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { confirmedText, fmtDay, guardOutput, sanitizeInput, summary, todayLine } from './bot.js';
+import {
+  confirmedText,
+  fmtDay,
+  guardOutput,
+  sanitizeInput,
+  stateLine,
+  summary,
+  todayLine,
+} from './bot.js';
 import { costUsd, SYSTEM_PROMPT, TOOLS } from './prompt.js';
 
 describe('defensas del bot', () => {
@@ -106,5 +114,61 @@ describe('costUsd', () => {
     const usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 4000 };
     // Flash-Lite: 1000×0,3 + 4000×0,03 + 200×2,5 = 920 por millón
     expect(costUsd('gemini-3.5-flash-lite', usage)).toBeCloseTo(0.00092, 6);
+  });
+});
+
+describe('estado de la compra para el modelo', () => {
+  const days = [
+    { date: '2026-12-09', label: 'hoy miércoles 9/12' },
+    { date: '2026-12-10', label: 'mañana jueves 10/12' },
+  ];
+  const empty = {
+    lines: [],
+    subtotal: 0,
+    address: null,
+    zone: null,
+    fulfillment: 'delivery' as const,
+    scheduledFor: null,
+    total: null,
+  };
+
+  it('con el carrito vacío dice qué falta y los días posibles', () => {
+    expect(stateLine(empty, days)).toBe(
+      '[Estado: carrito vacío; subtotal $0; entrega sin elegir; sin dirección; días posibles: 2026-12-09 hoy miércoles 9/12, 2026-12-10 mañana jueves 10/12]',
+    );
+  });
+
+  it('lleva los ids del carrito, la entrega y la zona', () => {
+    const line = stateLine(
+      {
+        ...empty,
+        lines: [
+          {
+            productId: 'p1',
+            name: 'Coca-Cola 2,25 l',
+            unit: 'unit',
+            quantity: 2,
+            unitPrice: 3200,
+            lineTotal: 6400,
+            available: 12,
+          },
+        ],
+        subtotal: 6400,
+        address: 'Gurruchaga 300, Villa Crespo',
+        zone: { name: 'Palermo', fee: 2500, minOrder: 8000 },
+        scheduledFor: '2026-12-10',
+      },
+      days,
+    );
+    expect(line).toContain('Coca-Cola 2,25 l ×2 (id p1)');
+    expect(line).toContain('entrega envío el 2026-12-10');
+    expect(line).toContain('zona Palermo, envío $2500, mínimo $8000');
+  });
+
+  it('las líneas del sistema que repite el modelo no salen al cliente', () => {
+    expect(guardOutput('[Hoy: miércoles 9/12/2026, 10:00]\n[Estado: carrito vacío]\nHola!')).toBe(
+      'Hola!',
+    );
+    expect(guardOutput('Tenemos [x] opciones')).toBe('Tenemos [x] opciones');
   });
 });

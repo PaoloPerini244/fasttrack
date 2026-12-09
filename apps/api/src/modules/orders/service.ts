@@ -853,7 +853,7 @@ export async function cancelOrder(db: Db, scope: CustomerScope, orderId: string,
   return db.transaction().execute(async (trx) => {
     const order = await trx
       .selectFrom('orders')
-      .select(['id', 'status'])
+      .select(['id', 'status', 'branch_id'])
       .where('tenant_id', '=', scope.tenantId)
       .where('customer_id', '=', scope.customerId)
       .where('id', '=', orderId)
@@ -862,6 +862,30 @@ export async function cancelOrder(db: Db, scope: CustomerScope, orderId: string,
     if (!order) throw new OrderError('not_found', 'No encontré ese pedido');
     if (order.status !== 'cart' && order.status !== 'confirmed') {
       throw new OrderError('not_allowed', 'Ese pedido ya no se puede cancelar por acá');
+    }
+    if (order.status === 'cart') {
+      // Un carrito no tiene total ni sucursal: se completan como al confirmar, porque la
+      // constraint `orders_confirmed_complete` los exige fuera de `cart`. Un envío sin zona no
+      // se puede cerrar así: se vacía y queda como carrito.
+      const cart = await viewCart(trx, scope);
+      if (cart.total === null) {
+        await trx.deleteFrom('order_lines').where('order_id', '=', order.id).execute();
+        return;
+      }
+      await trx
+        .updateTable('orders')
+        .set({
+          status: 'cancelled',
+          branch_id: order.branch_id ?? (await defaultBranchId(trx, scope.tenantId)),
+          subtotal: cart.subtotal,
+          delivery_fee: cart.zone?.fee ?? 0,
+          total: cart.total,
+          closed_at: now,
+          updated_at: now,
+        })
+        .where('id', '=', order.id)
+        .execute();
+      return;
     }
     await releaseReservations(trx, order.id, 'cancelled', now);
     await trx

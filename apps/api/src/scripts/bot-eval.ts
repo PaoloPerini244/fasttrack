@@ -98,6 +98,7 @@ async function localTarget(): Promise<Target> {
   const llm: LlmClient = {
     async create(params) {
       let waited = 0;
+      let limited = 0;
       for (;;) {
         const recent = calls.filter((t) => t > Date.now() - 60_000);
         if (recent.length >= 15) {
@@ -113,7 +114,14 @@ async function localTarget(): Promise<Target> {
         } catch (error) {
           if (!(error instanceof GeminiError && error.status === 429)) throw error;
           const ms = retryDelayMs(error.message);
-          console.log(`  429 de la IA: espero ${Math.round(ms / 1000)} s`);
+          // Sin «retryDelay» no es la cuota por minuto (tope diario o saturación): no se espera
+          // para siempre.
+          if (++limited > 4)
+            throw new Error(`429 repetido de la IA: ${error.message.slice(0, 300)}`, {
+              cause: error,
+            });
+          const quota = /"quotaId":\s*"([^"]+)"/.exec(error.message)?.[1] ?? 'sin cuota';
+          console.log(`  429 de la IA (${quota}): espero ${Math.round(ms / 1000)} s`);
           await sleep(ms);
           waited += ms;
         }
@@ -277,7 +285,9 @@ async function runCase(t: Target, c: EvalCase, i: number, first: boolean): Promi
   const skipped: string[] = [];
   const traced = turns.some((tr) => tr.steps.length > 0);
   if (traced)
-    for (const name of e.tools ?? []) if (!tools.includes(name)) fails.push(`no usó ${name}`);
+    // «a|b»: alcanza con cualquiera de las dos (p. ej. la dirección se guarda con las dos).
+    for (const name of e.tools ?? [])
+      if (!name.split('|').some((n) => tools.includes(n))) fails.push(`no usó ${name}`);
   if (!traced && e.tools) skipped.push('herramientas (sin traza)');
   if (e.match && !e.match.test(last.body)) fails.push(`no coincide ${e.match}`);
   if (e.notMatch?.test(last.body)) fails.push(`coincide ${e.notMatch}`);

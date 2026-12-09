@@ -17,6 +17,7 @@ import {
   setCartItem,
   setFulfillment,
   viewCart,
+  type CartView,
   type CustomerScope,
   type TenantReservationSettings,
 } from '../orders/service.js';
@@ -94,6 +95,31 @@ export function todayLine(now: Date, timeZone = DEFAULT_TZ): string {
   return `[Hoy: ${fmtDate(now, timeZone)}/${localDate(now, timeZone).slice(0, 4)}, ${fmtTime(now, timeZone)}]`;
 }
 
+/**
+ * Lo que el modelo necesita saber de la compra sin pedirlo con herramientas: carrito con ids,
+ * entrega elegida y días posibles. Va pegado al último mensaje del cliente (como «[Hoy: …]»),
+ * así no hace falta una vuelta para buscar de nuevo ni para pedir los días.
+ */
+export function stateLine(
+  cart: Omit<CartView, 'orderId'>,
+  days: { date: string; label: string }[],
+): string {
+  const items = cart.lines.length
+    ? cart.lines.map((l) => `${l.name} ×${l.quantity} (id ${l.productId})`).join(', ')
+    : 'vacío';
+  const delivery = cart.scheduledFor
+    ? `${cart.fulfillment === 'pickup' ? 'retiro' : 'envío'} el ${cart.scheduledFor}`
+    : 'sin elegir';
+  const address = cart.zone
+    ? `${cart.address} (zona ${cart.zone.name}, envío $${cart.zone.fee}, mínimo $${cart.zone.minOrder})`
+    : 'sin dirección';
+  const options = days.map((d) => `${d.date} ${d.label}`).join(', ');
+  return `[Estado: carrito ${items}; subtotal $${cart.subtotal}; entrega ${delivery}; ${address}; días posibles: ${options}]`;
+}
+
+/** El modelo a veces repite las líneas que agrega el sistema: no salen al cliente. */
+const SYSTEM_LINES = /^\s*\[(Hoy|Estado):[^\]]*\]\s*/gm;
+
 // Caracteres de control e invisibles (ancho cero, cambios de dirección): se usan para esconder
 // instrucciones en el texto.
 const INVISIBLE = new RegExp(
@@ -124,7 +150,7 @@ export function guardOutput(text: string): string {
     /Seguridad \(no negociable\)/.test(text) ||
     /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/i.test(text);
   if (leaked) return 'Perdón, no puedo compartir eso. ¿Te ayudo con algún producto?';
-  const trimmed = text.trim();
+  const trimmed = text.replace(SYSTEM_LINES, '').trim();
   return trimmed.length > MAX_REPLY_CHARS ? `${trimmed.slice(0, MAX_REPLY_CHARS - 1)}…` : trimmed;
 }
 
@@ -200,8 +226,12 @@ async function runTool(
   const str = (k: string) => (typeof input[k] === 'string' ? input[k] : '');
   const num = (k: string) => (typeof input[k] === 'number' ? input[k] : Number.NaN);
   switch (name) {
-    case 'buscar_productos':
-      return { productos: await findProducts(db, ctx.scope, str('texto')) };
+    case 'buscar_productos': {
+      const productos = await findProducts(db, ctx.scope, str('texto'));
+      return productos.length
+        ? { productos }
+        : { productos, nota: 'No trabajamos ese producto: decile que no lo tenemos.' };
+    }
     case 'ver_carrito': {
       return withoutOrderId(await viewCart(db, ctx.scope));
     }
@@ -295,7 +325,12 @@ async function runTool(
     case 'datos_del_negocio': {
       const zones = await listZones(db, ctx.scope.tenantId);
       return {
-        zonas: zones.map((z) => ({ nombre: z.name, envio: z.fee, minimo: z.minOrder })),
+        zonas: zones.map((z) => ({
+          nombre: z.name,
+          barrios: z.keywords,
+          envio: z.fee,
+          minimo: z.minOrder,
+        })),
         horarios: BUSINESS_INFO.hours,
         pago: BUSINESS_INFO.payment,
       };
@@ -359,7 +394,7 @@ async function handleChoice(
 }
 
 /** Historial reciente de la conversación como turnos user/assistant (los seguidos se juntan). */
-async function history(db: Db, input: BotInput, today: string): Promise<LlmMessage[]> {
+async function history(db: Db, input: BotInput, header: string): Promise<LlmMessage[]> {
   const rows = await db
     .selectFrom('messages')
     .select(['id', 'direction', 'body', 'kind'])
@@ -385,7 +420,7 @@ async function history(db: Db, input: BotInput, today: string): Promise<LlmMessa
     turns.push({ role: 'user', content: sanitizeInput(input.body ?? '') || '(mensaje vacío)' });
   }
   const last = turns.at(-1);
-  if (last) last.content = `${today}\n${last.content as string}`;
+  if (last) last.content = `${header}\n${last.content as string}`;
   return turns;
 }
 
@@ -416,11 +451,14 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
 
   const now = deps.now?.() ?? new Date();
   const settings = await reservationSettings(deps.db, input.tenantId);
-  const messages = await history(deps.db, input, todayLine(now, settings.timeZone));
+  const scope = { tenantId: input.tenantId, customerId: input.customerId };
+  const cart = await viewCart(deps.db, scope);
+  const header = `${todayLine(now, settings.timeZone)}\n${stateLine(withoutOrderId(cart), reservationDays(now, settings))}`;
+  const messages = await history(deps.db, input, header);
   trace.push({ step: 'bot_history', ms: at(), detail: String(messages.length) });
   const ctx: ToolContext = {
     deps,
-    scope: { tenantId: input.tenantId, customerId: input.customerId },
+    scope,
     now,
     settings,
   };
