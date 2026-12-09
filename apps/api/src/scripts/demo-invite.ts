@@ -1,0 +1,122 @@
+// Invitaciones a la demo con permiso (Hito H). El código se imprime una sola vez: en la base queda
+// solo su hash.
+//
+//   pnpm demo:invite --label "Empresa X" [--days 7] [--messages 60]
+//   pnpm demo:invite --list
+//   pnpm demo:invite --revoke FT-XXXX-XXXX-XXXX   (o el id que muestra --list)
+//
+// En producción lee ~/.fasttrack-prod/prod.env y escribe en las dos branches de Neon: `main` (la
+// base limpia, con DATABASE_URL_OWNER) para que la invitación sobreviva al reinicio diario, y
+// `demo` (la de la app, con DATABASE_URL) para que sirva ya. Los mensajes usados se cuentan en
+// `demo` y vuelven a cero en cada reinicio: el tope es por día. Con --local usa el `.env`.
+import { randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
+import { z } from 'zod';
+import { loadDotenv } from '../config/env.js';
+import { createDb, type Db } from '../db/index.js';
+import { generateDemoCode, hashDemoCode } from '../modules/demo-chat/invites.js';
+
+const { values: args } = parseArgs({
+  options: {
+    label: { type: 'string' },
+    days: { type: 'string', default: '7' },
+    messages: { type: 'string', default: '60' },
+    list: { type: 'boolean', default: false },
+    revoke: { type: 'string' },
+    local: { type: 'boolean', default: false },
+  },
+});
+
+const PROD_ENV = join(homedir(), '.fasttrack-prod', 'prod.env');
+if (args.local) loadDotenv();
+else if (existsSync(PROD_ENV)) process.loadEnvFile(PROD_ENV);
+else throw new Error(`Falta ${PROD_ENV} (o usá --local)`);
+
+const env = z
+  .object({
+    DATABASE_URL_OWNER: z.url(),
+    DATABASE_URL: z.url().optional(),
+    DEMO_TENANT_SLUG: z.string().min(1).default('demo'),
+  })
+  .parse(process.env);
+
+// En local una sola base; en producción, `main` (dueño) y `demo` (la de la app).
+const urls =
+  args.local || !env.DATABASE_URL
+    ? [env.DATABASE_URL_OWNER]
+    : [env.DATABASE_URL_OWNER, env.DATABASE_URL];
+const dbs = urls.map((url) => createDb(url, 1));
+const app = dbs.at(-1) as Db;
+
+async function tenantId(db: Db): Promise<string> {
+  const t = await db
+    .selectFrom('tenants')
+    .select('id')
+    .where('slug', '=', env.DEMO_TENANT_SLUG)
+    .executeTakeFirstOrThrow(() => new Error(`No existe el negocio «${env.DEMO_TENANT_SLUG}»`));
+  return t.id;
+}
+
+try {
+  if (args.list) {
+    const rows = await app
+      .selectFrom('demo_invites')
+      .select(['id', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
+      .where('tenant_id', '=', await tenantId(app))
+      .orderBy('created_at', 'desc')
+      .execute();
+    const now = new Date();
+    console.table(
+      rows.map((r) => ({
+        id: r.id,
+        para: r.label,
+        vence: r.expires_at.toISOString().slice(0, 16).replace('T', ' '),
+        mensajes: `${r.used_messages}/${r.max_messages}`,
+        estado: r.revoked_at ? 'revocada' : r.expires_at <= now ? 'vencida' : 'vigente',
+      })),
+    );
+  } else if (args.revoke) {
+    const target = args.revoke.trim();
+    const byId = z.uuid().safeParse(target).success;
+    let total = 0;
+    for (const db of dbs) {
+      const res = await db
+        .updateTable('demo_invites')
+        .set({ revoked_at: new Date() })
+        .where(byId ? 'id' : 'code_hash', '=', byId ? target : hashDemoCode(target))
+        .where('revoked_at', 'is', null)
+        .executeTakeFirst();
+      total += Number(res.numUpdatedRows);
+    }
+    console.log(total > 0 ? 'Invitación revocada.' : 'No encontré una invitación activa con eso.');
+  } else {
+    const label = z.string().trim().min(1).max(120).parse(args.label);
+    const days = z.coerce.number().int().min(1).max(90).parse(args.days);
+    const messages = z.coerce.number().int().min(1).max(1000).parse(args.messages);
+    const code = generateDemoCode();
+    const id = randomUUID();
+    const expiresAt = new Date(Date.now() + days * 24 * 60 * 60_000);
+    for (const db of dbs) {
+      await db
+        .insertInto('demo_invites')
+        .values({
+          id,
+          tenant_id: await tenantId(db),
+          code_hash: hashDemoCode(code),
+          label,
+          expires_at: expiresAt,
+          max_messages: messages,
+        })
+        .execute();
+    }
+    console.log(
+      `Invitación para ${label}: vence el ${expiresAt.toLocaleDateString('es-AR')}, ${messages} mensajes por día.`,
+    );
+    console.log(`\n  Código: ${code}\n\nGuardalo ahora: no se vuelve a mostrar.`);
+  }
+} finally {
+  await Promise.all(dbs.map((db) => db.destroy()));
+}

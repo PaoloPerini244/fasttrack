@@ -4,6 +4,7 @@ import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
 import { AppError } from '../../http/errors.js';
 import { byIp, rateLimit } from '../../http/rate-limit.js';
+import { requireDemoInvite } from './invites.js';
 import { WEB_CUSTOMER_PREFIX } from './service.js';
 
 const MINUTE = 60_000;
@@ -91,6 +92,7 @@ export function demoBusinessViewRoutes(db: Db, tenantSlug: string | undefined): 
   router.get(
     '/',
     rateLimit('demo-business-ip', { limit: 120, windowMs: MINUTE }, byIp),
+    requireDemoInvite(db, tenantSlug),
     async (req, res) => {
       if (!tenantSlug) throw new AppError(503, 'not_configured', 'La demo no está disponible');
       const body = await demoBusinessView(db, tenantSlug, req.query);

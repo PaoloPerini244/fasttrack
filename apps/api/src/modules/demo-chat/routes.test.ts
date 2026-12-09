@@ -49,3 +49,13 @@ describe('POST /v1/demo/chat', () => {
     expect(last).toBe(429);
   });
 });
+
+describe('códigos de invitación', () => {
+  it('se generan con el formato FT-XXXX-XXXX-XXXX y el hash ignora guiones y mayúsculas', async () => {
+    const { generateDemoCode, hashDemoCode } = await import('./invites.js');
+    const code = generateDemoCode();
+    expect(code).toMatch(/^FT-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(hashDemoCode(code.toLowerCase().replaceAll('-', ''))).toBe(hashDemoCode(code));
+    expect(generateDemoCode()).not.toBe(code);
+  });
+});

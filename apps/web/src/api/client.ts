@@ -19,22 +19,21 @@ interface RequestOptions<T> {
   method?: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE';
   body?: unknown;
   schema?: z.ZodType<T>;
+  headers?: Record<string, string>;
 }
 
 /** Pedido a la API (`/api/v1`). Los cambios viajan siempre como JSON (lo exige la API, por CSRF). */
 export async function apiRequest<T = void>(
   path: string,
-  { method = 'GET', body, schema }: RequestOptions<T> = {},
+  { method = 'GET', body, schema, headers }: RequestOptions<T> = {},
 ): Promise<T> {
   const sendsBody = method !== 'GET';
   let res: Response;
   try {
     res = await fetch(`/api/v1${path}`, {
       method,
-      ...(sendsBody && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body ?? {}),
-      }),
+      headers: { ...headers, ...(sendsBody && { 'Content-Type': 'application/json' }) },
+      ...(sendsBody && { body: JSON.stringify(body ?? {}) }),
     });
   } catch {
     throw new ApiError(0, 'network_error', 'No hay conexión con el servidor. Probá de nuevo.');

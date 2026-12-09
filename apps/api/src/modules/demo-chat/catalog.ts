@@ -8,6 +8,7 @@ import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
 import { AppError } from '../../http/errors.js';
 import { byIp, rateLimit } from '../../http/rate-limit.js';
+import { requireDemoInvite } from './invites.js';
 import { searchProducts } from '../catalog/queries.js';
 
 const MINUTE = 60_000;
@@ -78,10 +79,12 @@ export function demoCatalogRoutes(db: Db, tenantSlug: string | undefined): Route
   router.get(
     '/',
     rateLimit('demo-catalog-ip', { limit: 60, windowMs: MINUTE }, byIp),
+    requireDemoInvite(db, tenantSlug),
     async (req, res) => {
       if (!tenantSlug) throw new AppError(503, 'not_configured', 'La demo no está disponible');
       const body = await demoCatalog(db, tenantSlug, req.query);
-      res.set('Cache-Control', 'public, max-age=60').json(body);
+      // Privada: depende del código de invitación, ningún caché compartido la guarda.
+      res.set('Cache-Control', 'private, max-age=60').json(body);
     },
   );
   return router;

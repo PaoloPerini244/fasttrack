@@ -62,6 +62,8 @@ jobs:
       - name: Eval ${{ inputs.target }} con ${{ matrix.model }}
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # La demo publicada es con invitación (pnpm demo:invite): un código con mensajes de sobra.
+          DEMO_CODE: ${{ secrets.DEMO_CODE }}
         run: >-
           pnpm --filter @fasttrack/api bot:eval --target ${{ inputs.target }}
           ${{ inputs.target == 'local' && format('--model {0}', matrix.model) || '' }}

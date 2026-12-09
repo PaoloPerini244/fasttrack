@@ -3,6 +3,28 @@ import { z } from 'zod';
 // Chat público «Probá el bot»: el bot desde la web y sin login.
 
 export const DEMO_CHAT_PATH = '/v1/demo/chat';
+
+// Demo con permiso: el chat, el catálogo y la vista del negocio exigen un código de invitación en
+// esta cabecera. `POST /v1/demo/access` lo valida sin gastar mensajes.
+export const DEMO_ACCESS_PATH = '/v1/demo/access';
+export const DEMO_CODE_HEADER = 'X-Demo-Code';
+
+/** Pasa el código a la forma guardada: mayúsculas, sin espacios ni guiones (`FT-AB12-…` = `ftab12…`). */
+export function normalizeDemoCode(code: string): string {
+  return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+export const demoAccessRequestSchema = z.object({ code: z.string().trim().min(1).max(64) });
+export type DemoAccessRequest = z.infer<typeof demoAccessRequestSchema>;
+
+export const demoAccessResponseSchema = z.object({
+  /** A quién se le dio el código (para saludar). */
+  label: z.string(),
+  expiresAt: z.iso.datetime(),
+  /** Mensajes al bot que le quedan a la invitación. */
+  remaining: z.number().int(),
+});
+export type DemoAccessResponse = z.infer<typeof demoAccessResponseSchema>;
 export const DEMO_CHAT_MAX_CHARS = 500;
 
 export const demoChatRequestSchema = z

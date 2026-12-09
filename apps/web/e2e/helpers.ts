@@ -47,3 +47,13 @@ export async function pickOption(page: Page, name?: string | RegExp) {
   );
   await (name === undefined ? items : items.filter({ hasText: name })).first().click();
 }
+
+/** Invitación a la demo que crea `pnpm db:seed` en el CI (SEED_DEMO_CODE del workflow). */
+export const DEMO_CODE = process.env.SEED_DEMO_CODE ?? 'FT-E2E0-TEST-CODE';
+
+/** Entra a la demo con permiso como si ya hubiera cargado el código (`localStorage`). */
+export async function withDemoCode(page: Page) {
+  await page.addInitScript((code) => {
+    localStorage.setItem('fasttrack.demoCode', code);
+  }, DEMO_CODE);
+}

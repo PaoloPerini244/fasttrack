@@ -1,0 +1,122 @@
+import { createHash, randomInt } from 'node:crypto';
+import { DEMO_CODE_HEADER, normalizeDemoCode, type DemoAccessResponse } from '@fasttrack/shared';
+import type { Request, RequestHandler } from 'express';
+import { sql } from 'kysely';
+import type { Db } from '../../db/index.js';
+import { AppError } from '../../http/errors.js';
+import { byIp, limitStoreOf } from '../../http/rate-limit.js';
+
+// Demo con permiso: invitaciones con código. El código lo da el dueño del portafolio
+// (`pnpm demo:invite`) y se guarda solo su hash. El chat descuenta un mensaje del tope de la
+// invitación; el catálogo y la vista del negocio solo comprueban que siga vigente.
+
+/** Sin I, L, O ni U (Crockford): no se confunden al dictarlo. 12 caracteres = 60 bits. */
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+export function generateDemoCode(): string {
+  const chars = Array.from({ length: 12 }, () => ALPHABET[randomInt(ALPHABET.length)]).join('');
+  return `FT-${chars.slice(0, 4)}-${chars.slice(4, 8)}-${chars.slice(8)}`;
+}
+
+export function hashDemoCode(code: string): string {
+  return createHash('sha256').update(normalizeDemoCode(code)).digest('hex');
+}
+
+/** Intentos fallidos por IP antes de frenar (para adivinar códigos). */
+const FAILS = { limit: 20, windowMs: 60 * 60_000 };
+
+type Invite = {
+  id: string;
+  label: string;
+  expires_at: Date;
+  max_messages: number;
+  used_messages: number;
+  revoked_at: Date | null;
+};
+
+function rejection(invite: Invite | undefined, now: Date): AppError | null {
+  if (!invite) return new AppError(401, 'demo_code_invalid', 'El código no es válido');
+  if (invite.revoked_at)
+    return new AppError(403, 'demo_code_revoked', 'El código ya no está activo');
+  if (invite.expires_at <= now) return new AppError(403, 'demo_code_expired', 'El código venció');
+  if (invite.used_messages >= invite.max_messages) {
+    return new AppError(403, 'demo_code_exhausted', 'El código ya usó todos sus mensajes');
+  }
+  return null;
+}
+
+/**
+ * Comprueba el código (y, con `consume`, descuenta un mensaje). Los códigos inexistentes suman al
+ * tope de intentos fallidos de la IP; pasado el tope, responde 429 sin mirar la base.
+ */
+export async function checkDemoInvite(
+  db: Db,
+  req: Request,
+  tenantId: string,
+  code: string | undefined,
+  consume = false,
+): Promise<DemoAccessResponse> {
+  if (!code?.trim()) {
+    throw new AppError(401, 'demo_code_required', 'La demo es con invitación: pedime un código');
+  }
+  const store = limitStoreOf(req);
+  const failKey = `demo-code-fail|${byIp(req)}`;
+  if ((await store.count(failKey)) >= FAILS.limit) {
+    throw new AppError(429, 'rate_limited', 'Demasiados códigos inválidos. Probá en un rato.');
+  }
+  const codeHash = hashDemoCode(code);
+  const now = new Date();
+  const invite = consume
+    ? await db
+        .updateTable('demo_invites')
+        .set({ used_messages: sql<number>`used_messages + 1` })
+        .where('tenant_id', '=', tenantId)
+        .where('code_hash', '=', codeHash)
+        .where('revoked_at', 'is', null)
+        .where('expires_at', '>', now)
+        .where('used_messages', '<', sql<number>`max_messages`)
+        .returning(['id', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
+        .executeTakeFirst()
+    : undefined;
+  const found =
+    invite ??
+    (await db
+      .selectFrom('demo_invites')
+      .select(['id', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
+      .where('tenant_id', '=', tenantId)
+      .where('code_hash', '=', codeHash)
+      .executeTakeFirst());
+  // Con `consume`, si el update no devolvió nada la invitación no sirve aunque exista.
+  const error = rejection(found, now) ?? (consume && !invite ? rejection(undefined, now) : null);
+  if (error) {
+    if (!found) await store.hit(failKey, FAILS.windowMs);
+    throw error;
+  }
+  const ok = found as Invite;
+  return {
+    label: ok.label,
+    expiresAt: ok.expires_at.toISOString(),
+    remaining: ok.max_messages - ok.used_messages,
+  };
+}
+
+export async function demoTenantId(db: Db, slug: string | undefined): Promise<string> {
+  const tenant = slug
+    ? await db.selectFrom('tenants').select('id').where('slug', '=', slug).executeTakeFirst()
+    : undefined;
+  if (!tenant) throw new AppError(503, 'not_configured', 'La demo no está disponible');
+  return tenant.id;
+}
+
+/** Middleware: exige un código vigente en `X-Demo-Code` (sin descontar mensajes). */
+export function requireDemoInvite(db: Db, tenantSlug: string | undefined): RequestHandler {
+  return async (req, _res, next) => {
+    if (!tenantSlug) throw new AppError(503, 'not_configured', 'La demo no está disponible');
+    if (!req.get(DEMO_CODE_HEADER)?.trim()) {
+      throw new AppError(401, 'demo_code_required', 'La demo es con invitación: pedime un código');
+    }
+    const tenantId = await demoTenantId(db, tenantSlug);
+    await checkDemoInvite(db, req, tenantId, req.get(DEMO_CODE_HEADER));
+    next();
+  };
+}

@@ -24,10 +24,11 @@ describe('GET /v1/demo/business-view', () => {
     expect(res.status).toBe(503);
   });
 
-  it('exige una sesión válida del chat', async () => {
-    for (const q of ['', '?sessionId=x', '?sessionId=web:1']) {
-      const res = await request(app('demo')).get(`${DEMO_BUSINESS_VIEW_PATH}${q}`);
-      expect(res.status, q).toBe(422);
-    }
+  it('sin código de invitación responde 401 antes de mirar la base', async () => {
+    const res = await request(app('demo')).get(
+      `${DEMO_BUSINESS_VIEW_PATH}?sessionId=6f1c2b3a-4d5e-4f60-8a7b-9c0d1e2f3a4b`,
+    );
+    expect(res.status).toBe(401);
+    expect(res.body).toMatchObject({ error: { code: 'demo_code_required' } });
   });
 });

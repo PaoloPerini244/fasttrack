@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { expectAccessible } from './helpers.js';
+import { expectAccessible, withDemoCode } from './helpers.js';
 
 // «Probá el bot»: sin login, el visitante escribe y el bot contesta (en el CI, con el LLM falso
 // de BOT_FAKE_LLM; el pedido completo lo cubre la integración de demo-chat).
 test('un visitante sin login le escribe al bot y recibe respuesta', async ({ page }) => {
+  await withDemoCode(page);
   await page.goto('/probar');
   await expect(page.getByRole('heading', { name: 'Probá el bot' })).toBeVisible();
   await expectAccessible(page);
@@ -41,6 +42,7 @@ test('el catálogo del chat muestra precios sin stock y «Pedir» le escribe al 
       },
     }),
   );
+  await withDemoCode(page);
   await page.goto('/probar');
   await page.getByRole('button', { name: 'Ver catálogo' }).click();
   const drawer = page.getByRole('dialog', { name: 'Catálogo' });

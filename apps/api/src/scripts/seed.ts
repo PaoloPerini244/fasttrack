@@ -6,6 +6,7 @@ import { z } from 'zod';
 import { loadDotenv, parseOwnerUrl } from '../config/env.js';
 import { createDb } from '../db/index.js';
 import { hashPassword } from '../modules/auth/passwords.js';
+import { hashDemoCode } from '../modules/demo-chat/invites.js';
 
 loadDotenv();
 const env = z
@@ -17,6 +18,8 @@ const env = z
     SEED_OWNER_PASSWORD: z.string(),
     // Demo pública: usuario de solo lectura con el que entra cualquiera (sin contraseña usable).
     DEMO_VIEWER_EMAIL: z.email().optional(),
+    // Solo el CI: invitación fija para los E2E de la demo con permiso.
+    SEED_DEMO_CODE: z.string().min(1).optional(),
   })
   .parse(process.env);
 const owner = createUserSchema.parse({
@@ -150,6 +153,20 @@ try {
         .insertInto('memberships')
         .values({ tenant_id: tenant.id, user_id: viewer.id, role: 'viewer' })
         .onConflict((oc) => oc.constraint('memberships_tenant_user_key').doNothing())
+        .execute();
+    }
+
+    if (env.SEED_DEMO_CODE) {
+      await trx
+        .insertInto('demo_invites')
+        .values({
+          tenant_id: tenant.id,
+          code_hash: hashDemoCode(env.SEED_DEMO_CODE),
+          label: 'E2E',
+          expires_at: new Date(Date.now() + 365 * 24 * 60 * 60_000),
+          max_messages: 100_000,
+        })
+        .onConflict((oc) => oc.column('code_hash').doNothing())
         .execute();
     }
   });

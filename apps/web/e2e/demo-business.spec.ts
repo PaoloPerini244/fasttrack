@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { expectAccessible, login, OWNER } from './helpers.js';
+import { expectAccessible, login, OWNER, withDemoCode } from './helpers.js';
 
 // Vista doble (Hito F): el visitante pide desde el catálogo del chat (bot falso), confirma y, al
 // lado, el sistema del negocio muestra el pedido y el stock reservado en ≤ 1 s.
@@ -54,6 +54,7 @@ test('lo que pide el cliente desde el catálogo se ve en el sistema del negocio'
   // El visitante (sin login) ve las dos vistas y pide 3 desde el catálogo.
   const visitorContext = await browser.newContext(baseURL ? { baseURL } : {});
   const visitor = await visitorContext.newPage();
+  await withDemoCode(visitor);
   await visitor.goto('/probar');
   const business = visitor.getByRole('region', { name: 'Sistema del negocio' });
   await expect(business).toContainText('Todavía no pediste nada');
@@ -89,6 +90,7 @@ test('en el celular, «Cliente» y «Negocio» son dos pestañas', async ({ brow
     ...(baseURL ? { baseURL } : {}),
   });
   const phone = await context.newPage();
+  await withDemoCode(phone);
   await phone.goto('/probar');
   await expect(phone.getByRole('tab', { name: 'Cliente' })).toHaveAttribute(
     'aria-selected',

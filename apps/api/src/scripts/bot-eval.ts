@@ -9,13 +9,14 @@
 //        (TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER), nunca Neon.
 // remote: HTTP a `/api/v1/demo/chat` de la demo publicada, de punta a punta (Worker, Render, base e
 //        IA). Carrito y estado no se comprueban (viven en la base de la demo) y el catálogo es otro.
+//        Exige DEMO_CODE: un código de invitación vigente (`pnpm demo:invite`), con mensajes de sobra.
 // Deja el informe en `eval-results/` y, con --compare, lo compara con el anterior del mismo destino.
 // Sale con error si falla un caso o si el p95 pasa los 5 s.
 import { execSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { DEMO_CHAT_PATH, type DemoChatResponse } from '@fasttrack/shared';
+import { DEMO_CHAT_PATH, DEMO_CODE_HEADER, type DemoChatResponse } from '@fasttrack/shared';
 import { loadDotenv } from '../config/env.js';
 import { createDb, type Db } from '../db/index.js';
 import { createMigrator } from '../db/migrator.js';
@@ -42,6 +43,11 @@ const arg = (name: string) => {
   return i > 0 ? process.argv[i + 1] : undefined;
 };
 const target = arg('target') === 'remote' ? 'remote' : 'local';
+if (target === 'remote' && !process.env.DEMO_CODE) {
+  throw new Error(
+    'Falta DEMO_CODE: la demo publicada pide un código de invitación (pnpm demo:invite)',
+  );
+}
 const url = (arg('url') ?? 'https://fasttrack.paoloperini.dev').replace(/\/$/, '');
 const only = arg('only');
 const compareArg = process.argv.includes('--compare') ? (arg('compare') ?? '') : undefined;
@@ -227,7 +233,10 @@ function remoteTarget(): Target {
             const started = Date.now();
             const res = await fetch(`${url}/api${DEMO_CHAT_PATH}`, {
               method: 'POST',
-              headers: { 'content-type': 'application/json' },
+              headers: {
+                'content-type': 'application/json',
+                [DEMO_CODE_HEADER]: process.env.DEMO_CODE ?? '',
+              },
               body,
               signal: AbortSignal.timeout(60_000),
             });

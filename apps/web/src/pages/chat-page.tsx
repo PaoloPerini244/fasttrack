@@ -21,6 +21,7 @@ import { Link } from 'react-router';
 import { errorMessage } from '../api/client.js';
 import { DEMO_BUSINESS_VIEW_KEY, useDemoChat } from '../api/demo-chat.js';
 import { AppShell } from '../components/app-shell.js';
+import { DemoAccessGate } from './demo-access-gate.js';
 import { ChatCatalog } from './chat-catalog.js';
 import { DemoBusinessPanel } from './demo-business-panel.js';
 
@@ -70,7 +71,16 @@ function formatted(body: string): ReactNode {
  * «Probá el bot», vista doble: a la izquierda el chat del cliente (con el catálogo) y a la derecha
  * el sistema del negocio con lo que pasa en el chat. En el celular, dos pestañas.
  */
+/** `/probar`: la vista doble, solo con un código de invitación vigente. */
 export function ChatPage() {
+  return (
+    <DemoAccessGate>
+      <DemoChatPage />
+    </DemoAccessGate>
+  );
+}
+
+function DemoChatPage() {
   const { token } = theme.useToken();
   const [session] = useState(sessionId);
   const [messages, setMessages] = useState<ChatMessage[]>([

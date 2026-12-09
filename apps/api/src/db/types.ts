@@ -623,7 +623,20 @@ export interface OrderEventsTable {
   created_at: CreatedAt;
 }
 
+export interface DemoInvitesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  code_hash: string;
+  label: string;
+  expires_at: Date;
+  max_messages: number;
+  used_messages: Generated<number>;
+  revoked_at: Date | null;
+  created_at: CreatedAt;
+}
+
 export interface Database {
+  demo_invites: DemoInvitesTable;
   tenants: TenantsTable;
   branches: BranchesTable;
   locations: LocationsTable;

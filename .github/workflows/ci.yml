@@ -84,6 +84,8 @@ jobs:
       # Dueño de prueba (solo existe en el Postgres descartable del CI).
       SEED_OWNER_EMAIL: duenio@e2e.local
       SEED_OWNER_PASSWORD: clave de prueba e2e
+      # Invitación de la demo con permiso para los E2E (solo en este Postgres).
+      SEED_DEMO_CODE: FT-E2E0-TEST-CODE
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6

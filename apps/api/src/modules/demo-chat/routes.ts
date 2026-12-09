@@ -1,12 +1,21 @@
-import { demoChatRequestSchema } from '@fasttrack/shared';
+import {
+  DEMO_CODE_HEADER,
+  demoAccessRequestSchema,
+  demoChatRequestSchema,
+} from '@fasttrack/shared';
 import { Router } from 'express';
+import type { Db } from '../../db/index.js';
 import { AppError } from '../../http/errors.js';
 import { byIp, rateLimit } from '../../http/rate-limit.js';
+import { checkDemoInvite, demoTenantId } from './invites.js';
 import { demoChat, type DemoChatDeps } from './service.js';
 
 const MINUTE = 60_000;
 
-/** `POST /v1/demo/chat`, sin sesión. Sin LLM configurado responde 503. */
+/**
+ * `POST /v1/demo/chat`, sin sesión pero con código de invitación (`X-Demo-Code`): cada mensaje
+ * descuenta uno del tope de la invitación. Sin LLM configurado responde 503.
+ */
 export function demoChatRoutes(deps: DemoChatDeps | undefined): Router {
   const router = Router();
   router.post(
@@ -15,7 +24,25 @@ export function demoChatRoutes(deps: DemoChatDeps | undefined): Router {
     rateLimit('demo-chat-ip-day', { limit: 100, windowMs: 24 * 60 * MINUTE }, byIp),
     async (req, res) => {
       if (!deps) throw new AppError(503, 'not_configured', 'El bot de la demo no está activo');
-      res.json(await demoChat(deps, demoChatRequestSchema.parse(req.body)));
+      const body = demoChatRequestSchema.parse(req.body);
+      const tenantId = await demoTenantId(deps.db, deps.tenantSlug);
+      await checkDemoInvite(deps.db, req, tenantId, req.get(DEMO_CODE_HEADER), true);
+      res.json(await demoChat(deps, body));
+    },
+  );
+  return router;
+}
+
+/** `POST /v1/demo/access`: comprueba el código de invitación sin gastar mensajes. */
+export function demoAccessRoutes(db: Db, tenantSlug: string | undefined): Router {
+  const router = Router();
+  router.post(
+    '/',
+    rateLimit('demo-access-ip', { limit: 10, windowMs: MINUTE }, byIp),
+    async (req, res) => {
+      const { code } = demoAccessRequestSchema.parse(req.body);
+      const tenantId = await demoTenantId(db, tenantSlug);
+      res.set('Cache-Control', 'no-store').json(await checkDemoInvite(db, req, tenantId, code));
     },
   );
   return router;

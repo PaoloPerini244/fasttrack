@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext } from '@playwright/test';
-import { expectAccessible, login, OWNER } from './helpers.js';
+import { expectAccessible, login, OWNER, withDemoCode } from './helpers.js';
 
 // Reservados (Hito 13): un visitante reserva para retirar por el chat web (bot falso), la reserva
 // aparece en Reservados (también desde «Reservado» en Stock) y Retirado baja el físico.
@@ -62,6 +62,7 @@ test('una reserva del chat aparece en Reservados y Retirado baja el stock', asyn
   // Un visitante (sin login, otra pestaña) pide guardarlo para retirar y confirma con el botón.
   const visitorContext = await browser.newContext(baseURL ? { baseURL } : {});
   const visitor = await visitorContext.newPage();
+  await withDemoCode(visitor);
   await visitor.goto('/probar');
   await visitor.getByLabel('Tu mensaje').fill(`${name}, lo retiro`);
   await visitor.getByRole('button', { name: 'Enviar' }).click();

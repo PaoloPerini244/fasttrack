@@ -1,4 +1,5 @@
 import {
+  DEMO_ACCESS_PATH,
   DEMO_BUSINESS_VIEW_PATH,
   DEMO_CATALOG_PATH,
   DEMO_CHAT_PATH,
@@ -17,7 +18,7 @@ import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js
 import { countRoutes } from '../modules/counts/routes.js';
 import { demoBusinessViewRoutes } from '../modules/demo-chat/business-view.js';
 import { demoCatalogRoutes } from '../modules/demo-chat/catalog.js';
-import { demoChatRoutes } from '../modules/demo-chat/routes.js';
+import { demoAccessRoutes, demoChatRoutes } from '../modules/demo-chat/routes.js';
 import type { DemoChatDeps } from '../modules/demo-chat/service.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { mcpRoutes } from '../modules/mcp/server.js';
@@ -130,6 +131,7 @@ export function createApp({
     '/v1/auth',
     authRoutes(db, { secureCookies, ...(demoViewerEmail ? { demoViewerEmail } : {}) }),
   );
+  app.use(DEMO_ACCESS_PATH, demoAccessRoutes(db, demoTenantSlug));
   app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));
   app.use(DEMO_CATALOG_PATH, demoCatalogRoutes(db, demoTenantSlug));
   app.use(DEMO_BUSINESS_VIEW_PATH, demoBusinessViewRoutes(db, demoTenantSlug));
