@@ -22,7 +22,6 @@ const reservation = (id: string, lines: [string, number][]): Reservation => ({
   reservedUntil: later(60),
   total: 100,
   customerName: null,
-  customerPhone: null,
   zone: null,
   confirmedAt: now,
   closedAt: null,

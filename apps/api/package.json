@@ -20,9 +20,6 @@
     "bot:eval": "tsx src/scripts/bot-eval.ts"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.17.0",
-    "@aws-sdk/client-s3": "^3.1185.0",
-    "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@fasttrack/shared": "workspace:*",
     "@modelcontextprotocol/express": "^2.0.2",
     "@modelcontextprotocol/node": "^2.1.2",

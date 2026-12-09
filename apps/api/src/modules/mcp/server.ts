@@ -27,9 +27,9 @@ import {
   type McpCaller,
 } from './oauth.js';
 
-// Servidor MCP remoto del sistema (Hito 8.5): Claude, conectado con el usuario de Fasttrack, carga
-// la recepción que el proveedor mandó por mensaje. Mismo cruce que la vía WhatsApp; el canal y el
-// usuario quedan en la recepción y en la auditoría.
+// Servidor MCP remoto del sistema (Hito 8.5): un cliente MCP, conectado con el usuario de Fasttrack,
+// carga la recepción que el proveedor mandó por mensaje. El canal y el usuario quedan en la
+// recepción y en la auditoría.
 
 const json = (data: unknown) => ({
   content: [{ type: 'text' as const, text: JSON.stringify(data) }],

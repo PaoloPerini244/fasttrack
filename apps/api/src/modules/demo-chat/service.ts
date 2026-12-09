@@ -7,16 +7,16 @@ import { AppError } from '../../http/errors.js';
 import { respond, type LlmClient } from '../bot/bot.js';
 import { BUDGET_REPLY, spentToday } from '../bot/budget.js';
 
-// Chat público «Probá el bot»: el mismo bot de WhatsApp, desde la web y sin login. Cada pestaña es
-// un cliente del negocio demo (`bsuid` = `web:<sesión>`) con su conversación, así el historial, el
-// carrito y los pedidos funcionan igual que por WhatsApp. Es la única escritura pública de la demo.
+// Chat público «Probá el bot»: el bot desde la web y sin login. Cada pestaña es un cliente del
+// negocio demo (`external_id` = `web:<sesión>`) con su conversación, así el historial, el carrito y
+// los pedidos funcionan entre mensajes. Es la única escritura pública de la demo.
 
 export interface DemoChatDeps {
   db: Db;
   llm: LlmClient;
   model: string;
   tenantSlug: string;
-  /** Tope diario de gasto en Claude del negocio (USD), compartido con WhatsApp. */
+  /** Tope diario de gasto en la IA del negocio (USD). */
   budgetUsd: number;
   /** Mensajes por sesión. */
   maxPerSession: number;
@@ -46,11 +46,11 @@ export async function demoChat(
     .insertInto('customers')
     .values({
       tenant_id: tenantId,
-      bsuid: `${WEB_CUSTOMER_PREFIX}${req.sessionId}`,
+      external_id: `${WEB_CUSTOMER_PREFIX}${req.sessionId}`,
       name: 'Visitante web',
     })
     .onConflict((oc) =>
-      oc.columns(['tenant_id', 'bsuid']).doUpdateSet({ updated_at: sql<Date>`now()` }),
+      oc.columns(['tenant_id', 'external_id']).doUpdateSet({ updated_at: sql<Date>`now()` }),
     )
     .returning('id')
     .executeTakeFirstOrThrow();
@@ -81,12 +81,12 @@ export async function demoChat(
 
   const spent = await spentToday(db, tenantId);
   if (spent >= deps.budgetUsd) {
-    deps.logger?.warn({ tenantId, spent, limitUsd: deps.budgetUsd }, 'Tope diario de Claude');
+    deps.logger?.warn({ tenantId, spent, limitUsd: deps.budgetUsd }, 'Tope diario de la IA');
     return { reply: { kind: 'text', body: BUDGET_REPLY }, remaining };
   }
 
   const kind = req.choice ? 'button_reply' : 'text';
-  // Lo que «dijo» el visitante al tocar el botón (queda en el historial como en WhatsApp).
+  // Lo que «dijo» el visitante al tocar el botón (queda en el historial).
   const BUTTON_TEXT: Record<string, string> = {
     confirmar: 'Confirmar',
     cancelar: 'Cancelar',
@@ -100,8 +100,8 @@ export async function demoChat(
       tenant_id: tenantId,
       conversation_id: conversation.id,
       direction: 'in',
-      // La base exige wamid en los entrantes: los del chat web llevan un id propio.
-      wamid: `${WEB_CUSTOMER_PREFIX}${randomUUID()}`,
+      // La base exige un id externo en los entrantes (dedupe): los del chat web llevan uno propio.
+      external_id: `${WEB_CUSTOMER_PREFIX}${randomUUID()}`,
       kind,
       body: body ?? null,
       payload: JSON.stringify({ channel: 'web', choice: req.choice ?? null }),
@@ -122,7 +122,7 @@ export async function demoChat(
       choice: req.choice ?? null,
     },
   ).catch((error: unknown) => {
-    // Claude caído o sin saldo: se contesta igual (y queda en el log), sin un 500 en la demo.
+    // La IA caída o sin cuota: se contesta igual (y queda en el log), sin un 500 en la demo.
     deps.logger?.error({ err: error }, 'El bot del chat web falló');
     return { reply: { kind: 'text', body: LLM_DOWN_REPLY } as const, trace: [] };
   });

@@ -32,7 +32,7 @@ beforeAll(async () => {
   deps = {
     db,
     llm: createFakeLlm(),
-    model: 'claude-haiku-4-5',
+    model: 'gemini-3.5-flash-lite',
     tenantSlug: `webchat-${run}`,
     budgetUsd: 1,
     maxPerSession: 3,
@@ -58,7 +58,7 @@ describe('chat web de la demo', () => {
       .selectFrom('orders as o')
       .innerJoin('customers as c', 'c.id', 'o.customer_id')
       .select(['o.status', 'o.fulfillment', 'o.scheduled_for', 'o.address', 'o.reserved_until'])
-      .where('c.bsuid', '=', `web:${sessionId}`)
+      .where('c.external_id', '=', `web:${sessionId}`)
       .executeTakeFirstOrThrow();
     expect(order).toMatchObject({ status: 'confirmed', fulfillment: 'pickup', address: null });
     expect(order.scheduled_for).not.toBeNull();
@@ -79,9 +79,9 @@ describe('chat web de la demo', () => {
     const order = await db
       .selectFrom('orders as o')
       .innerJoin('customers as c', 'c.id', 'o.customer_id')
-      .select(['o.status', 'c.bsuid'])
+      .select(['o.status', 'c.external_id'])
       .where('o.tenant_id', '=', store.tenantId)
-      .where('c.bsuid', '=', `web:${sessionId}`)
+      .where('c.external_id', '=', `web:${sessionId}`)
       .executeTakeFirstOrThrow();
     expect(order.status).toBe('confirmed');
 
@@ -92,7 +92,7 @@ describe('chat web de la demo', () => {
       .innerJoin('customers as c', 'c.id', 'cv.customer_id')
       .select(['m.direction', 'm.status'])
       .where('m.tenant_id', '=', store.tenantId)
-      .where('c.bsuid', '=', `web:${sessionId}`)
+      .where('c.external_id', '=', `web:${sessionId}`)
       .orderBy('m.created_at')
       .execute();
     expect(messages.filter((m) => m.direction === 'out')).toHaveLength(2);

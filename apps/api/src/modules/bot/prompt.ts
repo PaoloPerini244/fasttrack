@@ -1,25 +1,20 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import type { LlmTool, LlmUsage } from './llm.js';
 
-// Todo lo fijo va primero y sin variar (herramientas → sistema) para que lo cachee Claude: nada de
-// fechas, ids ni datos del cliente acá. Lo variable (historial y mensaje) va en `messages`.
+// Todo lo fijo va primero y sin variar (sistema y herramientas) para la caché implícita de Gemini:
+// nada de fechas, ids ni datos del cliente acá. Lo variable (historial y mensaje) va en `messages`.
 
-/** Precios por millón de tokens (USD). La caché se lee a 0,1× y se escribe a 1,25×. */
+/** Precios por millón de tokens (USD). La caché se lee a 0,1×. */
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
-  'claude-haiku-4-5': { input: 1, output: 5 },
-  'claude-sonnet-5-5': { input: 2, output: 10 },
   // Nivel pago de Gemini; en el gratis no se cobra, pero el tope diario estima con este precio.
   'gemini-3.5-flash': { input: 1.5, output: 9 },
   'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
 };
 
-export function costUsd(model: string, usage: Anthropic.Usage): number {
+export function costUsd(model: string, usage: LlmUsage): number {
   const price = MODEL_PRICES[model] ?? { input: 2, output: 10 };
-  const read = usage.cache_read_input_tokens ?? 0;
-  const write = usage.cache_creation_input_tokens ?? 0;
   return (
     (usage.input_tokens * price.input +
-      read * price.input * 0.1 +
-      write * price.input * 1.25 +
+      usage.cache_read_input_tokens * price.input * 0.1 +
       usage.output_tokens * price.output) /
     1_000_000
   );
@@ -30,17 +25,12 @@ export const BUSINESS_INFO = {
   hours:
     'Lunes a sábado de 9 a 20 h; los pedidos se entregan en el día si se confirman antes de las 18 h.',
   payment:
-    'Transferencia bancaria al alias FASTTRACK.DEMO (titular Fasttrack Demo). El comprobante se manda por este chat y lo revisa una persona.',
+    'Transferencia bancaria al alias FASTTRACK.DEMO (titular Fasttrack Demo). Una persona del negocio confirma el pago.',
   reservation:
-    'Envío: al confirmar, el stock queda reservado 2 horas esperando el comprobante. Retiro en el local: se paga al retirar en el mostrador y se guarda hasta el cierre del día elegido.',
+    'Envío: al confirmar, el stock queda reservado 2 horas esperando el pago. Retiro en el local: se paga al retirar en el mostrador y se guarda hasta el cierre del día elegido.',
 };
 
-/** Sistema como bloque con punto de caché: cubre herramientas + sistema (van en ese orden). */
-export const systemBlocks = (): Anthropic.TextBlockParam[] => [
-  { type: 'text', text: SYSTEM_PROMPT, cache_control: { type: 'ephemeral' } },
-];
-
-export const SYSTEM_PROMPT = `Sos el asistente de ventas por WhatsApp de ${BUSINESS_INFO.name}, un almacén de Buenos Aires. Respondés en español rioplatense, cordial y breve (WhatsApp: 1 a 4 líneas, sin markdown pesado; podés usar *negrita* y listas cortas con guiones).
+export const SYSTEM_PROMPT = `Sos el asistente de ventas por chat de ${BUSINESS_INFO.name}, un almacén de Buenos Aires. Respondés en español rioplatense, cordial y breve (chat: 1 a 4 líneas, sin markdown pesado; podés usar *negrita* y listas cortas con guiones).
 
 Qué hacés:
 - Ayudás a encontrar productos, armar el carrito y guardárselo al cliente: lo retira en el local o se lo mandamos, el día que elija (hoy o hasta unos días adelante, solo días que abrimos).
@@ -70,7 +60,7 @@ const obj = (properties: Record<string, unknown>, required: string[]) => ({
   additionalProperties: false,
 });
 
-export const TOOLS: Anthropic.Tool[] = [
+export const TOOLS: LlmTool[] = [
   {
     name: 'buscar_productos',
     description:
@@ -79,14 +69,12 @@ export const TOOLS: Anthropic.Tool[] = [
       { texto: { type: 'string', description: 'Lo que busca el cliente, p. ej. "yerba 1kg"' } },
       ['texto'],
     ),
-    strict: true,
   },
   {
     name: 'ver_carrito',
     description:
       'El carrito actual del cliente: líneas con precio vigente, subtotal, dirección, zona, envío y total.',
     input_schema: obj({}, []),
-    strict: true,
   },
   {
     name: 'agregar_al_carrito',
@@ -99,27 +87,23 @@ export const TOOLS: Anthropic.Tool[] = [
       },
       ['producto_id', 'cantidad'],
     ),
-    strict: true,
   },
   {
     name: 'quitar_del_carrito',
     description: 'Saca un producto del carrito.',
     input_schema: obj({ producto_id: { type: 'string' } }, ['producto_id']),
-    strict: true,
   },
   {
     name: 'guardar_direccion',
     description:
       'Guarda la dirección de entrega (calle, número y barrio) y la asigna a una zona de envío. Si no cae en ninguna zona, no se guarda y devuelve las zonas disponibles.',
     input_schema: obj({ direccion: { type: 'string' } }, ['direccion']),
-    strict: true,
   },
   {
     name: 'opciones_de_entrega',
     description:
       'Días en que el cliente puede retirar en el local o recibir el envío (de hoy a unos días adelante, solo días que abre), con su horario, y cómo se paga en cada modo.',
     input_schema: obj({}, []),
-    strict: true,
   },
   {
     name: 'elegir_entrega',
@@ -136,21 +120,18 @@ export const TOOLS: Anthropic.Tool[] = [
       },
       ['modo', 'fecha', 'direccion'],
     ),
-    strict: true,
   },
   {
     name: 'pedir_confirmacion',
     description:
       'Verifica el carrito (productos, disponible, dirección, mínimo de la zona) y le manda al cliente el resumen con los botones Confirmar / Cancelar. Si falta algo, devuelve qué. No confirma ni reserva.',
     input_schema: obj({}, []),
-    strict: true,
   },
   {
     name: 'estado_de_mis_pedidos',
     description:
       'Los últimos pedidos del cliente con número, estado, total y hasta cuándo está reservado.',
     input_schema: obj({}, []),
-    strict: true,
   },
   {
     name: 'cancelar_mi_reserva',
@@ -159,7 +140,6 @@ export const TOOLS: Anthropic.Tool[] = [
     input_schema: obj({ numero: { type: 'integer', description: 'número del pedido' } }, [
       'numero',
     ]),
-    strict: true,
   },
   {
     name: 'cambiar_dia',
@@ -172,12 +152,10 @@ export const TOOLS: Anthropic.Tool[] = [
       },
       ['numero', 'fecha'],
     ),
-    strict: true,
   },
   {
     name: 'datos_del_negocio',
     description: 'Zonas de envío con costo y pedido mínimo, horarios y medios de pago.',
     input_schema: obj({}, []),
-    strict: true,
   },
 ];

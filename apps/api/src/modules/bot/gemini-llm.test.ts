@@ -1,29 +1,25 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import type { LlmTool } from './llm.js';
 import { describe, expect, it, vi } from 'vitest';
 import { createGeminiLlm, fromGeminiResponse, GeminiError, toGeminiRequest } from './gemini-llm.js';
-import { llmForModel } from './responder.js';
 
-const tool: Anthropic.Tool = {
+const tool: LlmTool = {
   name: 'find_products',
   description: 'Busca productos',
   input_schema: { type: 'object', properties: { q: { type: 'string' } }, required: ['q'] },
 };
 
 describe('toGeminiRequest', () => {
-  it('traduce sistema, herramientas, imágenes y la vuelta de una herramienta con su firma', () => {
+  it('traduce sistema, herramientas y la vuelta de una herramienta con su firma', () => {
     const body = toGeminiRequest({
       model: 'gemini-3.5-flash',
       max_tokens: 400,
-      system: [{ type: 'text', text: 'Sos un vendedor.' }],
+      system: 'Sos un vendedor.',
       tools: [tool],
       tool_choice: { type: 'auto' },
       messages: [
         {
           role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: 'image/png', data: 'AAA' } },
-            { type: 'text', text: 'quiero coca' },
-          ],
+          content: [{ type: 'text', text: 'quiero coca' }],
         },
         {
           role: 'assistant',
@@ -34,7 +30,7 @@ describe('toGeminiRequest', () => {
               name: 'find_products',
               input: { q: 'coca' },
               thought_signature: 'SIG',
-            } as Anthropic.ToolUseBlockParam,
+            },
           ],
         },
         {
@@ -53,7 +49,7 @@ describe('toGeminiRequest', () => {
     expect(body.contents).toEqual([
       {
         role: 'user',
-        parts: [{ inlineData: { mimeType: 'image/png', data: 'AAA' } }, { text: 'quiero coca' }],
+        parts: [{ text: 'quiero coca' }],
       },
       {
         role: 'model',
@@ -182,14 +178,5 @@ describe('createGeminiLlm', () => {
       new GeminiError(429, 'Quota exceeded'),
     );
     expect(fetch).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('llmForModel', () => {
-  it('elige el proveedor por el modelo y pide su clave', () => {
-    expect(llmForModel('gemini-3.5-flash', { GEMINI_API_KEY: 'g' })).toBeDefined();
-    expect(llmForModel('gemini-3.5-flash', { ANTHROPIC_API_KEY: 'a' })).toBeUndefined();
-    expect(llmForModel('claude-haiku-4-5', { ANTHROPIC_API_KEY: 'a' })).toBeDefined();
-    expect(llmForModel('claude-haiku-4-5', { GEMINI_API_KEY: 'g' })).toBeUndefined();
   });
 });

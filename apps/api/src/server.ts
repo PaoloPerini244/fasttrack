@@ -1,9 +1,8 @@
-import { loadDotenv, parseConfig, s3Config } from './config/env.js';
+import { loadDotenv, parseConfig } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createApp } from './http/app.js';
 import { createFakeLlm } from './modules/bot/fake-llm.js';
-import { llmForModel } from './modules/bot/responder.js';
-import { createS3Storage } from './modules/files/storage.js';
+import { createGeminiLlm } from './modules/bot/gemini-llm.js';
 import { createLogger } from './logger.js';
 import { startWorker } from './runtime.js';
 
@@ -13,10 +12,12 @@ const logger = createLogger(config);
 const db = createDb(config.DATABASE_URL);
 // En Render gratis los trabajos corren en este mismo proceso (RUN_WORKER=true).
 const worker = config.RUN_WORKER ? await startWorker(config, db, logger) : undefined;
-const s3 = s3Config(config);
-const llm =
-  llmForModel(config.BOT_MODEL, config) ?? (config.BOT_FAKE_LLM ? createFakeLlm() : undefined);
-if (!llm) logger.warn(`Sin clave para ${config.BOT_MODEL}: el chat «Probá el bot» responde 503`);
+const llm = config.GEMINI_API_KEY
+  ? createGeminiLlm(config.GEMINI_API_KEY)
+  : config.BOT_FAKE_LLM
+    ? createFakeLlm()
+    : undefined;
+if (!llm) logger.warn(`Sin GEMINI_API_KEY: el chat «Probá el bot» responde 503`);
 const demoChat = llm
   ? {
       db,
@@ -32,7 +33,6 @@ const server = createApp({
   db,
   logger,
   secureCookies: config.NODE_ENV === 'production',
-  ...(s3 ? { storage: createS3Storage(s3) } : {}),
   publicUrl: config.PUBLIC_API_URL,
   ...(config.INTERNAL_SECRET ? { internalSecret: config.INTERNAL_SECRET } : {}),
   ...(demoChat ? { demoChat } : {}),

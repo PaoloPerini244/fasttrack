@@ -211,7 +211,7 @@ export async function receiveOrder(
   orderId: string,
   input: ReceiptData,
   /** Recepción cargada desde el mensaje de un proveedor: canal y texto original. */
-  source?: { channel: 'whatsapp' | 'mcp'; text: string },
+  source?: { channel: 'mcp'; text: string },
 ): Promise<ReceiptResult> {
   const order = await db
     .selectFrom('purchase_orders')

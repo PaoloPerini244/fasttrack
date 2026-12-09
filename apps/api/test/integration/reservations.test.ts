@@ -37,8 +37,8 @@ let store: DemoStore;
 let actor: Actor;
 let days: string[];
 
-async function pickupOrder(waId: string, quantity: number, day = days[0] as string) {
-  const who = await store.customer(waId);
+async function pickupOrder(customerKey: string, quantity: number, day = days[0] as string) {
+  const who = await store.customer(customerKey);
   const scope = { tenantId: store.tenantId, customerId: who.customerId };
   await setCartItem(db, scope, store.products.playadito, quantity);
   await setFulfillment(db, scope, 'pickup', day);
@@ -193,9 +193,9 @@ describe('reserva con retiro', () => {
       .set({ max_open_reservations: 1 })
       .where('id', '=', store.tenantId)
       .execute();
-    const waId = `54911${run}05`;
-    await pickupOrder(waId, 1);
-    await expect(pickupOrder(waId, 1)).rejects.toMatchObject({ code: 'too_many' });
+    const customerKey = `54911${run}05`;
+    await pickupOrder(customerKey, 1);
+    await expect(pickupOrder(customerKey, 1)).rejects.toMatchObject({ code: 'too_many' });
     await owner
       .updateTable('tenants')
       .set({ max_open_reservations: 3 })

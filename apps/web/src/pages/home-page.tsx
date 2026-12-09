@@ -38,7 +38,7 @@ export function HomePage() {
         <Alert
           type="info"
           showIcon
-          title="Probá el bot de WhatsApp desde la web"
+          title="Probá el bot de pedidos desde la web"
           description={
             <>
               Escribile un pedido en <Link to="/probar">Probá el bot</Link> y después miralo en

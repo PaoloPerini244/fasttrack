@@ -1,11 +1,17 @@
 // Hito 8 · Terminado cuando: una conversación completa termina en un pedido confirmado con stock
-// reservado. Claude se simula con respuestas guionadas (las herramientas y la base son reales);
-// el set de conversaciones con Claude de verdad es `pnpm bot:eval`. Corre en el CI.
-import type Anthropic from '@anthropic-ai/sdk';
+// reservado. La IA se simula con respuestas guionadas (las herramientas y la base son reales);
+// el set de conversaciones con la IA de verdad es `pnpm bot:eval`. Corre en el CI.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
-import { respond, type BotInput, type LlmClient } from '../../src/modules/bot/bot.js';
+import { respond, type BotInput } from '../../src/modules/bot/bot.js';
+import type {
+  LlmClient,
+  LlmRequest,
+  LlmResponse,
+  LlmTextBlock,
+  LlmToolUseBlock,
+} from '../../src/modules/bot/llm.js';
 import { createDemoStore, storeMessage, type DemoStore } from '../../src/modules/bot/demo-store.js';
 import { reservationDays } from '@fasttrack/shared';
 import { expireReservations, reservationSettings } from '../../src/modules/orders/service.js';
@@ -21,44 +27,38 @@ const db = createDb(appUrl, 4);
 const run = Date.now().toString(36);
 let store: DemoStore;
 
-type Step = (params: Anthropic.MessageCreateParamsNonStreaming) => Anthropic.ContentBlock[];
+type Block = LlmTextBlock | LlmToolUseBlock;
+type Step = (params: LlmRequest) => Block[];
 
-/** Claude guionado: cada llamada consume un paso y ve los resultados de herramientas anteriores. */
+/** IA guionada: cada llamada consume un paso y ve los resultados de herramientas anteriores. */
 class ScriptedLlm implements LlmClient {
-  calls: Anthropic.MessageCreateParamsNonStreaming[] = [];
+  calls: LlmRequest[] = [];
   constructor(private steps: Step[]) {}
-  create(params: Anthropic.MessageCreateParamsNonStreaming) {
+  create(params: LlmRequest): Promise<LlmResponse> {
     this.calls.push(params);
     const step = this.steps.shift();
     if (!step) throw new Error('El guion se quedó sin pasos');
     const content = step(params);
     return Promise.resolve({
-      id: `msg_${this.calls.length}`,
-      type: 'message',
-      role: 'assistant',
       model: params.model,
       content,
       stop_reason: content.some((b) => b.type === 'tool_use') ? 'tool_use' : 'end_turn',
-      stop_sequence: null,
-      usage: {
-        input_tokens: 300,
-        output_tokens: 40,
-        cache_read_input_tokens: 2500,
-        cache_creation_input_tokens: 0,
-      },
-    } as unknown as Anthropic.Message);
+      usage: { input_tokens: 300, output_tokens: 40, cache_read_input_tokens: 2500 },
+    });
   }
 }
 
 let toolN = 0;
-const tool = (name: string, input: object): Anthropic.ContentBlock =>
-  ({ type: 'tool_use', id: `tu_${++toolN}`, name, input }) as Anthropic.ContentBlock;
-const text = (t: string): Anthropic.ContentBlock => ({ type: 'text', text: t, citations: null });
+const tool = (name: string, input: object): Block => ({
+  type: 'tool_use',
+  id: `tu_${++toolN}`,
+  name,
+  input,
+});
+const text = (t: string): Block => ({ type: 'text', text: t });
 
 /** El último resultado de herramienta que vio el modelo, ya parseado. */
-function lastToolResult(
-  params: Anthropic.MessageCreateParamsNonStreaming,
-): Record<string, unknown> {
+function lastToolResult(params: LlmRequest): Record<string, unknown> {
   const last = params.messages.at(-1);
   const block = Array.isArray(last?.content)
     ? last.content.find((b) => b.type === 'tool_result')
@@ -84,7 +84,7 @@ async function say(
     body,
     choice: choice ?? null,
   };
-  const result = await respond({ db, llm, model: 'claude-haiku-4-5' }, input);
+  const result = await respond({ db, llm, model: 'gemini-3.5-flash-lite' }, input);
   await storeMessage(db, store, who.conversationId, 'out', result.reply.body);
   return result;
 }
@@ -100,8 +100,8 @@ async function reservedOf(productId: string) {
 }
 
 /** Arma un carrito confirmable (2 yerbas + dirección en Centro) y devuelve el botón «Confirmar». */
-async function cartReadyToConfirm(waId: string) {
-  const who = await store.customer(waId);
+async function cartReadyToConfirm(customerKey: string) {
+  const who = await store.customer(customerKey);
   const llm = new ScriptedLlm([
     () => [tool('buscar_productos', { texto: 'yerba playadito' })],
     (p) => {
@@ -156,7 +156,7 @@ describe('conversación completa', () => {
     expect(order.reserved_until?.getTime()).toBeGreaterThan(Date.now() + 3_600_000);
     expect(await reservedOf(store.products.playadito)).toBe(2);
 
-    // Botón repetido (Meta reintenta o el cliente toca dos veces): no reserva de nuevo.
+    // Botón repetido (reintento o el cliente toca dos veces): no reserva de nuevo.
     await say(llm, who, 'Confirmar', confirm);
     expect(await reservedOf(store.products.playadito)).toBe(2);
 

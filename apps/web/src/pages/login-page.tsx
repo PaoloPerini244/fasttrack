@@ -37,7 +37,7 @@ export function LoginPage() {
             Ver la demo (solo lectura)
           </Button>
           <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
-            Mirá el catálogo, el stock y los pedidos que llegan por WhatsApp. Los datos se reinician
+            Mirá el catálogo, el stock y los pedidos que llegan por el chat. Los datos se reinician
             todos los días.
           </Typography.Paragraph>
           <Button

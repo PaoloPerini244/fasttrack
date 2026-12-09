@@ -19,8 +19,6 @@ import {
 // que venció. Retirado (total o parcial) convierte la reserva en venta `SALE`; Extender cambia el
 // día; Reactivar vuelve a reservar una vencida; Liberar es la cancelación del negocio.
 
-const maskPhone = (waId: string | null) => (waId ? `••• ${waId.slice(-4)}` : null);
-
 /** De un `OrderError` del servicio a la respuesta HTTP del panel. */
 async function panel<T>(run: () => T | Promise<T>): Promise<T> {
   try {
@@ -47,7 +45,6 @@ function reservationsQuery(db: Db, actor: Actor) {
       'o.reserved_until as reservedUntil',
       sql<number>`o.total::float8`.as('total'),
       'c.name as customerName',
-      'c.wa_id',
       'z.name as zone',
       'o.confirmed_at as confirmedAt',
       'o.closed_at as closedAt',
@@ -93,14 +90,13 @@ export async function listReservations(
       ? q.orderBy('o.closed_at', 'desc')
       : q.orderBy('o.scheduled_for', 'asc').orderBy('o.reserved_until', 'asc');
   const rows = await q.limit(200).execute();
-  return rows.map(({ wa_id, ...r }) => ({ ...r, customerPhone: maskPhone(wa_id) }));
+  return rows;
 }
 
 export async function reservationById(db: Db, actor: Actor, orderId: string) {
   const row = await reservationsQuery(db, actor).where('o.id', '=', orderId).executeTakeFirst();
   if (!row) throw new AppError(404, 'not_found', 'No existe la reserva');
-  const { wa_id, ...r } = row;
-  return { ...r, customerPhone: maskPhone(wa_id) };
+  return row;
 }
 
 /** Contadores livianos para el polling del panel (insignia del menú y aviso de nuevas). */

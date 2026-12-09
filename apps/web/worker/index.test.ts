@@ -31,7 +31,7 @@ describe('proxy de /api', () => {
   it('no deja cambiar de host ni llegar a /internal (el secreto no sale de la API)', async () => {
     const fetchMock = vi.fn(() => Promise.resolve(new Response('ok')));
     vi.stubGlobal('fetch', fetchMock);
-    for (const path of ['/api//evil.com/x', '/api/\\evil.com', '/api/internal/whatsapp/drain']) {
+    for (const path of ['/api//evil.com/x', '/api/\\evil.com', '/api/internal/x']) {
       const res = await proxyApi(new Request(`https://fasttrack.test${path}`), env);
       expect(res.status).toBeGreaterThanOrEqual(400);
     }
@@ -40,13 +40,6 @@ describe('proxy de /api', () => {
 
   it('lo demás va a los archivos del build', async () => {
     const res = await worker.fetch(new Request('https://fasttrack.test/pedidos'), env, ctx());
-    expect(await res.text()).toBe('index');
-  });
-});
-
-describe('sin WhatsApp', () => {
-  it('/webhooks/whatsapp ya no es del Worker: va a los archivos del build', async () => {
-    const res = await worker.fetch(new Request('https://f.test/webhooks/whatsapp'), env, ctx());
     expect(await res.text()).toBe('index');
   });
 });

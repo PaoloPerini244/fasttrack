@@ -22,7 +22,7 @@ export default defineConfig({
         PORT: '3000',
         LOG_LEVEL: 'warn',
         DATABASE_URL: databaseUrl,
-        // «Probá el bot» con el bot falso (sin clave de Anthropic).
+        // «Probá el bot» con el bot falso (sin clave de la IA).
         BOT_FAKE_LLM: 'true',
       },
       reuseExistingServer: !process.env.CI,

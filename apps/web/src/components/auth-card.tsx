@@ -1,4 +1,4 @@
-import { BarcodeOutlined, ShopOutlined, WhatsAppOutlined } from '@ant-design/icons';
+import { BarcodeOutlined, MessageOutlined, ShopOutlined } from '@ant-design/icons';
 import { Card, Col, Flex, Row, Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
 import { AppShell } from './app-shell.js';
@@ -12,7 +12,7 @@ interface AuthCardProps {
 const points = [
   { icon: <BarcodeOutlined />, text: 'Ingresos, egresos e inventario escaneando códigos.' },
   { icon: <ShopOutlined />, text: 'Stock por sucursal y ubicación, con lotes y vencimientos.' },
-  { icon: <WhatsAppOutlined />, text: 'Pedidos por WhatsApp que consultan el stock real.' },
+  { icon: <MessageOutlined />, text: 'Pedidos por chat que consultan el stock real.' },
 ];
 
 /**
@@ -37,7 +37,7 @@ export function AuthCard({ title, children, footer }: AuthCardProps) {
             }}
           >
             <Typography.Title level={2} style={{ margin: 0 }}>
-              Stock al día, de la góndola a WhatsApp
+              Stock al día, de la góndola al chat
             </Typography.Title>
             {points.map((p) => (
               <Flex key={p.text} gap="middle" align="start">

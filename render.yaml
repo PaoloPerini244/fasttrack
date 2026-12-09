@@ -34,23 +34,7 @@ services:
         value: visitante@fasttrack.demo
       - key: BOT_DAILY_BUDGET_USD
         value: '1'
-      - key: WA_PHONE_NUMBER_ID
-        sync: false
-      - key: WA_ACCESS_TOKEN
-        sync: false
-      - key: ANTHROPIC_API_KEY
-        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: BOT_MODEL
         value: gemini-3.5-flash-lite
-      - key: S3_ENDPOINT
-        sync: false
-      - key: S3_REGION
-        value: us-east-1
-      - key: S3_ACCESS_KEY_ID
-        sync: false
-      - key: S3_SECRET_ACCESS_KEY
-        sync: false
-      - key: S3_BUCKET
-        value: fasttrack-comprobantes

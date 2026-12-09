@@ -80,7 +80,7 @@ jobs:
         run: pnpm --filter @fasttrack/web build
 
       # Sin token de Cloudflare se saltea (el Worker se despliega a mano con `wrangler deploy`).
-      - name: Deploy del Worker (panel, proxy /api, webhook y cron)
+      - name: Deploy del Worker (panel, proxy /api y cron)
         if: env.CLOUDFLARE_API_TOKEN != ''
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

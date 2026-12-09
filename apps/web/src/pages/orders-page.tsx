@@ -1,12 +1,6 @@
-import {
-  ORDER_STATUS_LABELS,
-  type OrderSummary,
-  type PanelOrderStatus,
-  type PaymentReceipt,
-} from '@fasttrack/shared';
+import { ORDER_STATUS_LABELS, type OrderSummary, type PanelOrderStatus } from '@fasttrack/shared';
 import {
   App,
-  Badge,
   Button,
   Card,
   Descriptions,
@@ -14,7 +8,6 @@ import {
   Empty,
   Flex,
   Grid,
-  Image,
   Input,
   Modal,
   Segmented,
@@ -52,7 +45,7 @@ const eventLabel = (s: string) =>
 const useIsPhone = () => Grid.useBreakpoint().md === false;
 
 /**
- * Pedidos del bot de WhatsApp (Hito 9): el comprobante lo lee Claude pero lo aprueba una persona;
+ * Pedidos del bot (Hito 9): el pago por transferencia lo confirma una persona («Marcar pagado»);
  * después, preparar, despachar y entregar (descuenta el stock) o cancelar (libera la reserva).
  */
 export function OrdersPage() {
@@ -95,7 +88,6 @@ export function OrdersPage() {
             render: (_, o) => (
               <Flex vertical>
                 <span>{o.customerName ?? 'Sin nombre'}</span>
-                <Typography.Text type="secondary">{o.customerPhone}</Typography.Text>
               </Flex>
             ),
           },
@@ -103,11 +95,7 @@ export function OrdersPage() {
           { title: 'Total', dataIndex: 'total', align: 'right', render: money },
           {
             title: 'Estado',
-            render: (_, o) => (
-              <Badge count={o.pendingReceipts} size="small" title="Comprobantes sin revisar">
-                {statusTag(o.status)}
-              </Badge>
-            ),
+            render: (_, o) => statusTag(o.status),
           },
           {
             title: 'Actualizado',
@@ -149,10 +137,11 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   };
 
   const steps: {
-    kind: 'prepare' | 'dispatch' | 'deliver';
+    kind: 'paid' | 'prepare' | 'dispatch' | 'deliver';
     label: string;
     from: PanelOrderStatus[];
   }[] = [
+    { kind: 'paid', label: 'Marcar pagado', from: ['confirmed', 'payment_reported'] },
     { kind: 'prepare', label: 'Preparando', from: ['paid'] },
     { kind: 'dispatch', label: 'En camino', from: ['paid', 'preparing'] },
     { kind: 'deliver', label: 'Entregado', from: ['paid', 'preparing', 'on_the_way'] },
@@ -183,7 +172,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               {
                 key: 'c',
                 label: 'Cliente',
-                children: `${data.customerName ?? 'Sin nombre'} · ${data.customerPhone ?? ''}`,
+                children: data.customerName ?? 'Sin nombre',
               },
               ...(data.address ? [{ key: 'a', label: 'Dirección', children: data.address }] : []),
               { key: 'z', label: 'Zona', children: data.zone ?? '—' },
@@ -224,25 +213,6 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
             ]}
           />
 
-          {data.receipts.map((r) => (
-            <ReceiptCard
-              key={r.id}
-              receipt={r}
-              total={data.total}
-              canReview={canManage && r.status === 'pending'}
-              busy={action.isPending}
-              onApprove={() => {
-                run({ kind: 'approve', receiptId: r.id }, 'Pago aprobado: se le avisa al cliente');
-              }}
-              onReject={() => {
-                setAsking({
-                  title: 'Rechazar el comprobante',
-                  run: (why) => ({ kind: 'reject', receiptId: r.id, reason: why }),
-                });
-              }}
-            />
-          ))}
-
           {canManage && (
             <Flex gap="small" wrap>
               {steps
@@ -253,7 +223,10 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                     type={s.kind === 'deliver' ? 'primary' : 'default'}
                     loading={action.isPending}
                     onClick={() => {
-                      run({ kind: s.kind }, `Pedido ${s.label.toLowerCase()}`);
+                      run(
+                        { kind: s.kind },
+                        s.kind === 'paid' ? 'Pago registrado' : `Pedido ${s.label.toLowerCase()}`,
+                      );
                     }}
                   >
                     {s.label}
@@ -321,90 +294,5 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
         />
       </Modal>
     </Drawer>
-  );
-}
-
-function ReceiptCard({
-  receipt: r,
-  total,
-  canReview,
-  busy,
-  onApprove,
-  onReject,
-}: {
-  receipt: PaymentReceipt;
-  total: number;
-  canReview: boolean;
-  busy: boolean;
-  onApprove: () => void;
-  onReject: () => void;
-}) {
-  const status = { pending: 'Sin revisar', approved: 'Aprobado', rejected: 'Rechazado' }[r.status];
-  return (
-    <Card
-      size="small"
-      title={`Comprobante · ${dayjs(r.createdAt).format('DD/MM HH:mm')}`}
-      extra={
-        <Tag
-          color={
-            r.status === 'approved' ? 'success' : r.status === 'rejected' ? 'error' : 'warning'
-          }
-        >
-          {status}
-        </Tag>
-      }
-      {...(canReview
-        ? {
-            actions: [
-              <Button key="ok" type="primary" loading={busy} onClick={onApprove}>
-                Aprobar pago
-              </Button>,
-              <Button key="no" danger onClick={onReject}>
-                Rechazar
-              </Button>,
-            ],
-          }
-        : {})}
-    >
-      <Flex gap="middle" wrap>
-        {r.url &&
-          (r.contentType === 'application/pdf' ? (
-            <Button href={r.url} target="_blank" rel="noreferrer">
-              Ver PDF
-            </Button>
-          ) : (
-            <Image src={r.url} width={140} alt="Comprobante de pago" />
-          ))}
-        <Descriptions
-          size="small"
-          column={1}
-          style={{ flex: 1, minWidth: 220 }}
-          items={[
-            {
-              key: 'm',
-              label: 'Monto',
-              children:
-                r.amount === null
-                  ? '—'
-                  : `${money(r.amount)}${Math.abs(r.amount - total) >= 0.01 ? ` (pedido ${money(total)})` : ''}`,
-            },
-            { key: 'f', label: 'Fecha', children: r.paidOn ?? '—' },
-            { key: 'd', label: 'Destino', children: r.destination ?? '—' },
-            { key: 'o', label: 'Operación', children: r.operationNumber ?? '—' },
-            { key: 'p', label: 'Pagó', children: r.payerName ?? '—' },
-          ]}
-        />
-      </Flex>
-      {(r.issues.length > 0 || r.rejectReason) && (
-        <Flex gap={4} wrap style={{ marginTop: 8 }}>
-          {r.issues.map((i) => (
-            <Tag key={i} color="warning">
-              {i}
-            </Tag>
-          ))}
-          {r.rejectReason && <Tag color="error">Rechazado: {r.rejectReason}</Tag>}
-        </Flex>
-      )}
-    </Card>
   );
 }

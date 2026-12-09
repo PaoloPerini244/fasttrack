@@ -1,8 +1,7 @@
-// Hito 8.5 · Terminado cuando: un mensaje del número del proveedor con lo de una orden abierta deja
-// la recepción registrada sola; uno con una diferencia deja un borrador que se confirma; la misma
-// carga por MCP. Claude se simula (solo devuelve la herramienta); la base y el cruce son reales.
+// Hito 8.5 · Terminado cuando: lo que manda el proveedor y coincide con una orden abierta deja la
+// recepción registrada sola; con una diferencia queda un borrador que se confirma; la carga entra
+// por MCP con OAuth. La base y el cruce son reales.
 import { createHash, randomBytes } from 'node:crypto';
-import type Anthropic from '@anthropic-ai/sdk';
 import { pino } from 'pino';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,8 +10,7 @@ import { createMigrator } from '../../src/db/migrator.js';
 import { createApp } from '../../src/http/app.js';
 import { createMemoryLimitStore } from '../../src/http/rate-limit.js';
 import { hashPassword } from '../../src/modules/auth/passwords.js';
-import type { LlmClient } from '../../src/modules/bot/bot.js';
-import { createDemoStore, storeMessage, type DemoStore } from '../../src/modules/bot/demo-store.js';
+import { createDemoStore, type DemoStore } from '../../src/modules/bot/demo-store.js';
 import type { Actor } from '../../src/modules/inventory/service.js';
 import { createOrder, orderDetail } from '../../src/modules/purchases/service.js';
 import {
@@ -20,8 +18,6 @@ import {
   discardDraft,
   registerDelivery,
 } from '../../src/modules/supplier-receipts/service.js';
-import { routeByContact, supplierFor } from '../../src/modules/supplier-receipts/whatsapp.js';
-import type { Responder } from '../../src/modules/whatsapp/worker.js';
 
 const ownerUrl = process.env.TEST_DATABASE_URL_OWNER;
 const appUrl = process.env.TEST_DATABASE_URL;
@@ -36,30 +32,6 @@ let store: DemoStore;
 let actor: Actor;
 let supplierA: string;
 let supplierB: string;
-
-/** Claude simulado: devuelve siempre la herramienta con estas líneas. */
-function extracting(input: object): LlmClient & { calls: number } {
-  const llm = {
-    calls: 0,
-    create(params: Anthropic.MessageCreateParamsNonStreaming) {
-      llm.calls += 1;
-      return Promise.resolve({
-        id: 'msg',
-        type: 'message',
-        role: 'assistant',
-        model: params.model,
-        content: [{ type: 'tool_use', id: 'tu', name: 'registrar_recepcion', input }],
-        stop_reason: 'tool_use',
-        stop_sequence: null,
-        usage: { input_tokens: 400, output_tokens: 80, cache_read_input_tokens: 0 },
-      } as unknown as Anthropic.Message);
-    },
-  };
-  return llm;
-}
-
-const customerBot: Responder = () =>
-  Promise.resolve({ reply: { kind: 'text', body: 'bot de clientes' }, trace: [] });
 
 async function supplier(name: string, phone: string) {
   const row = await db
@@ -85,20 +57,24 @@ async function purchase(
   });
 }
 
-/** Mensaje entrante de un número, como lo deja la ingesta de WhatsApp. */
-async function inbound(waId: string, body: string) {
-  const { customerId, conversationId } = await store.customer(waId);
-  const messageId = await storeMessage(db, store, conversationId, 'in', body);
-  return {
+/** Entrega que manda el proveedor (la misma entrada que usa el MCP). */
+function deliver(
+  supplierId: string,
+  sourceRef: string,
+  text: string,
+  lines: { product: string; quantity: number; unitCost?: number }[],
+  orderNumber?: number,
+) {
+  return registerDelivery(db, {
     tenantId: store.tenantId,
-    customerId,
-    conversationId,
-    messageId,
-    kind: 'text',
-    body,
-    choice: null,
-    media: null,
-  };
+    supplierId,
+    channel: 'mcp',
+    sourceRef,
+    text,
+    userId: null,
+    ...(orderNumber ? { orderNumber } : {}),
+    lines,
+  });
 }
 
 beforeAll(async () => {
@@ -115,75 +91,44 @@ afterAll(async () => {
   await Promise.all([owner.destroy(), db.destroy()]);
 });
 
-describe('vía WhatsApp', () => {
-  it('reconoce al proveedor por teléfono y guarda su BSUID; un cliente va al bot', async () => {
-    const msg = await inbound('5491155550001', 'hola');
-    await db
-      .updateTable('customers')
-      .set({ bsuid: `BS.${run}` })
-      .where('id', '=', msg.customerId)
-      .execute();
-    expect((await supplierFor(db, store.tenantId, msg.customerId))?.id).toBe(supplierA);
-    const saved = await db
-      .selectFrom('suppliers')
-      .select('wa_bsuid')
-      .where('id', '=', supplierA)
-      .executeTakeFirstOrThrow();
-    expect(saved.wa_bsuid).toBe(`BS.${run}`);
-
-    const route = routeByContact(
-      { db, llm: extracting({ lines: [] }), model: 'claude-haiku-4-5' },
-      customerBot,
-    );
-    const client = await inbound('5491100000000', 'tienen yerba?');
-    expect((await route(client)).reply.body).toBe('bot de clientes');
-  });
-
+describe('cruce con la orden abierta', () => {
   it('lo que coincide con la orden abierta se registra solo, una sola vez', async () => {
     const orderId = await purchase(supplierA, [
       ['playadito', 10, 3000],
       ['arroz', 20, 1200],
     ]);
-    const llm = extracting({
-      lines: [
-        { product: 'Yerba Playadito 1 kg', quantity: 10, unitCost: 3020 },
-        { product: 'arroz gallo', quantity: 12 },
-      ],
-    });
-    const route = routeByContact({ db, llm, model: 'claude-haiku-4-5' }, customerBot);
-    const msg = await inbound('5491155550001', 'Te dejé 10 Playadito a 3020 y 12 arroz Gallo');
-    const first = await route(msg);
-    expect(first.reply.body).toContain('Recepción registrada');
-    // El mismo mensaje otra vez (reintento de la cola): no se carga de nuevo.
-    await route(msg);
+    const lines = [
+      { product: 'Yerba Playadito 1 kg', quantity: 10, unitCost: 3020 },
+      { product: 'arroz gallo', quantity: 12 },
+    ];
+    const text = 'Te dejé 10 Playadito a 3020 y 12 arroz Gallo';
+    const first = await deliver(supplierA, `a-${run}`, text, lines);
+    expect(first.status).toBe('registered');
+    // La misma entrega otra vez (reintento): no se carga de nuevo.
+    expect(await deliver(supplierA, `a-${run}`, text, lines)).toMatchObject({ replayed: true });
 
     const detail = await orderDetail(db, actor, orderId);
     expect(detail.status).toBe('partial');
     expect(detail.receipts).toHaveLength(1);
-    expect(detail.receipts[0]?.channel).toBe('whatsapp');
+    expect(detail.receipts[0]?.channel).toBe('mcp');
     expect(detail.lines.map((l) => Number(l.receivedQuantity)).sort()).toEqual([10, 12]);
-    const usage = await db
-      .selectFrom('llm_usage')
-      .select('id')
-      .where('message_id', '=', msg.messageId)
-      .execute();
-    expect(usage).toHaveLength(1);
   });
 
   it('con una diferencia queda un borrador; se confirma corregido', async () => {
     const orderId = await purchase(supplierA, [['coca', 24, 1500]]);
-    const llm = extracting({
-      orderNumber: (await orderDetail(db, actor, orderId)).number,
-      lines: [{ product: 'Coca-Cola 2,25 l', quantity: 24, unitCost: 1800 }],
-    });
-    const route = routeByContact({ db, llm, model: 'claude-haiku-4-5' }, customerBot);
-    const msg = await inbound('5491155550001', '24 coca a 1800, aumentó');
-    expect((await route(msg)).reply.body).toContain('borrador');
+    const result = await deliver(
+      supplierA,
+      `c-${run}`,
+      '24 coca a 1800, aumentó',
+      [{ product: 'Coca-Cola 2,25 l', quantity: 24, unitCost: 1800 }],
+      (await orderDetail(db, actor, orderId)).number,
+    );
+    expect(result.status).toBe('draft');
 
     const draft = await db
       .selectFrom('supplier_receipts')
       .select(['id', 'status', 'issues', 'order_id'])
-      .where('source_ref', '=', msg.messageId)
+      .where('source_ref', '=', `c-${run}`)
       .executeTakeFirstOrThrow();
     expect(draft).toMatchObject({ status: 'draft', issues: ['price_mismatch'], order_id: orderId });
     expect((await orderDetail(db, actor, orderId)).receipts).toHaveLength(0);
@@ -215,7 +160,7 @@ describe('vía WhatsApp', () => {
     const result = await registerDelivery(db, {
       tenantId: store.tenantId,
       supplierId: supplierB,
-      channel: 'whatsapp',
+      channel: 'mcp',
       sourceRef: `b-${run}`,
       text: 'van 30 fideos Matarazzo',
       userId: null,
@@ -233,7 +178,7 @@ describe('vía MCP con OAuth', () => {
     logger: pino({ level: 'silent' }),
     limitStore: createMemoryLimitStore(),
   });
-  const redirectUri = 'https://claude.ai/api/mcp/auth_callback';
+  const redirectUri = 'https://cliente-mcp.example/auth/callback';
 
   async function staff(role: 'owner' | 'viewer') {
     const email = `${role}-${run}@fasttrack.test`;
@@ -254,7 +199,7 @@ describe('vía MCP con OAuth', () => {
     const reg = await request(app)
       .post('/register')
       .send({
-        client_name: 'Claude',
+        client_name: 'Cliente MCP',
         redirect_uris: [redirectUri],
         token_endpoint_auth_method: 'none',
       });
@@ -291,7 +236,7 @@ describe('vía MCP con OAuth', () => {
     return body.result;
   }
 
-  it('Claude conectado con el usuario carga la recepción una sola vez', async () => {
+  it('un cliente MCP conectado con el usuario carga la recepción una sola vez', async () => {
     const { login, clientId, verifier } = await connect(await staff('owner'));
     expect(login.status).toBe(302);
     const back = new URL(login.headers.location as string);

@@ -3,7 +3,7 @@ import type { Db } from '../../db/index.js';
 import { recordMovement } from '../inventory/service.js';
 
 // Tienda de prueba para el bot: un negocio nuevo con catálogo, precios, stock y zonas. La usan la
-// integración (con Claude simulado) y el set de conversaciones (con Claude de verdad). Siempre
+// integración (con la IA simulada) y el set de conversaciones (con la IA de verdad). Siempre
 // contra un Postgres local o el del CI, nunca contra Neon.
 
 export const DEMO_PRODUCTS = [
@@ -35,8 +35,8 @@ export interface DemoStore {
   branchId: string;
   locationId: string;
   products: Record<DemoKey, string>;
-  /** Un cliente nuevo con su conversación (como los crea la ingesta de WhatsApp). */
-  customer(waId: string): Promise<{ customerId: string; conversationId: string }>;
+  /** Un cliente nuevo con su conversación (como los crea el canal). */
+  customer(externalId: string): Promise<{ customerId: string; conversationId: string }>;
 }
 
 /** `owner` crea el catálogo (como el seed); `db` (rol de la API) mueve el stock. */
@@ -167,8 +167,8 @@ export async function createDemoStore(owner: Db, db: Db, slug: string): Promise<
     branchId: branch.id,
     locationId: location.id,
     products,
-    async customer(waId) {
-      // Como la ingesta: un mismo número es siempre el mismo cliente, con una sola conversación.
+    async customer(externalId) {
+      // Como el canal: un mismo id es siempre el mismo cliente, con una sola conversación.
       const existing = await db
         .selectFrom('customers')
         .innerJoin('conversations', (j) =>
@@ -178,12 +178,12 @@ export async function createDemoStore(owner: Db, db: Db, slug: string): Promise<
         )
         .select(['customers.id as customerId', 'conversations.id as conversationId'])
         .where('customers.tenant_id', '=', tenantId)
-        .where('customers.wa_id', '=', waId)
+        .where('customers.external_id', '=', externalId)
         .executeTakeFirst();
       if (existing) return existing;
       const customer = await db
         .insertInto('customers')
-        .values({ tenant_id: tenantId, wa_id: waId, name: 'Cliente' })
+        .values({ tenant_id: tenantId, external_id: externalId, name: 'Cliente' })
         .returning('id')
         .executeTakeFirstOrThrow();
       const conversation = await db
@@ -198,7 +198,7 @@ export async function createDemoStore(owner: Db, db: Db, slug: string): Promise<
 
 /**
  * Guarda un mensaje de la conversación como lo haría el canal (para que el bot vea el historial).
- * Respeta `messages_direction_fields`: los entrantes llevan un wamid (inventado, único) y los
+ * Respeta `messages_direction_fields`: los entrantes llevan un id externo (inventado, único) y los
  * salientes, su propósito (`reply`).
  */
 export async function storeMessage(
@@ -215,7 +215,7 @@ export async function storeMessage(
       tenant_id: store.tenantId,
       conversation_id: conversationId,
       direction,
-      wamid: direction === 'in' ? `wamid.demo.${randomUUID()}` : null,
+      external_id: direction === 'in' ? `demo:${randomUUID()}` : null,
       purpose: direction === 'out' ? 'reply' : null,
       kind: extra.kind ?? 'text',
       body,

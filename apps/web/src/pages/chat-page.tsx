@@ -41,7 +41,7 @@ function sessionId(): string {
   }
 }
 
-/** El bot escribe con el formato de WhatsApp: `*negrita*`. */
+/** El bot marca la negrita con asteriscos: `*negrita*`. */
 function formatted(body: string): ReactNode {
   return body
     .split(/\*([^*\n]+)\*/)
@@ -50,7 +50,7 @@ function formatted(body: string): ReactNode {
     );
 }
 
-/** «Probá el bot»: el bot de WhatsApp desde la web, sin login, contra el negocio de la demo. */
+/** «Probá el bot»: el bot de pedidos desde la web, sin login, contra el negocio de la demo. */
 export function ChatPage() {
   const { token } = theme.useToken();
   const [session] = useState(sessionId);
@@ -141,9 +141,9 @@ export function ChatPage() {
             <RobotOutlined /> Probá el bot
           </Typography.Title>
           <Typography.Paragraph type="secondary" style={{ marginBottom: 0 }}>
-            Es el mismo bot que atiende por WhatsApp, con Claude: busca en el catálogo y el stock
-            reales, arma el carrito y crea el pedido en el panel. Los datos de la demo se reinician
-            todos los días y el pago no es real.
+            El bot de pedidos, con Gemini: busca en el catálogo y el stock reales, arma el carrito y
+            crea el pedido en el panel. Los datos de la demo se reinician todos los días y el pago
+            no es real.
           </Typography.Paragraph>
         </div>
         <Card styles={{ body: { padding: 0 } }}>

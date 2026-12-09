@@ -85,8 +85,7 @@ export function SupplierDrafts({ canReceive }: { canReceive: boolean }) {
           >
             <Flex vertical gap={4} style={{ minWidth: 0 }}>
               <Typography.Text strong>
-                {d.supplierName} · {d.orderNumber ? label(d.orderNumber) : 'sin orden'} ·{' '}
-                {d.channel === 'mcp' ? 'Claude (MCP)' : 'WhatsApp'} ·{' '}
+                {d.supplierName} · {d.orderNumber ? label(d.orderNumber) : 'sin orden'} · MCP ·{' '}
                 {dayjs(d.createdAt).format('DD/MM HH:mm')}
               </Typography.Text>
               <Flex gap={4} wrap>

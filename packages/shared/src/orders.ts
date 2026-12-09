@@ -34,31 +34,11 @@ export const orderSummarySchema = z.object({
   status,
   total: money,
   customerName: z.string().nullable(),
-  customerPhone: z.string().nullable(),
   zone: z.string().nullable(),
   confirmedAt: z.coerce.date().nullable(),
   updatedAt: z.coerce.date(),
-  pendingReceipts: z.number().int(),
 });
 export type OrderSummary = z.infer<typeof orderSummarySchema>;
-
-export const paymentReceiptSchema = z.object({
-  id: z.uuid(),
-  status: z.enum(['pending', 'approved', 'rejected']),
-  contentType: z.string(),
-  amount: money.nullable(),
-  paidOn: z.string().nullable(),
-  destination: z.string().nullable(),
-  operationNumber: z.string().nullable(),
-  payerName: z.string().nullable(),
-  issues: z.array(z.string()),
-  rejectReason: z.string().nullable(),
-  reviewedAt: z.coerce.date().nullable(),
-  createdAt: z.coerce.date(),
-  /** URL firmada de 5 minutos (solo para quien gestiona pedidos). */
-  url: z.string().nullable(),
-});
-export type PaymentReceipt = z.infer<typeof paymentReceiptSchema>;
 
 export const orderDetailSchema = z.object({
   id: z.uuid(),
@@ -74,7 +54,6 @@ export const orderDetailSchema = z.object({
   deliveredAt: z.coerce.date().nullable(),
   cancelReason: z.string().nullable(),
   customerName: z.string().nullable(),
-  customerPhone: z.string().nullable(),
   zone: z.string().nullable(),
   lines: z.array(
     z.object({
@@ -85,14 +64,12 @@ export const orderDetailSchema = z.object({
       unitPrice: money.nullable(),
     }),
   ),
-  receipts: z.array(paymentReceiptSchema),
   events: z.array(
     z.object({
       id: z.uuid(),
       status: z.string(),
       note: z.string().nullable(),
       userName: z.string().nullable(),
-      notifiedAt: z.coerce.date().nullable(),
       createdAt: z.coerce.date(),
     }),
   ),

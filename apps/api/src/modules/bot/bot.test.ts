@@ -102,14 +102,9 @@ describe('reservas en el chat', () => {
 });
 
 describe('costUsd', () => {
-  it('cobra la caché leída a 0,1× y la escrita a 1,25×', () => {
-    const usage = {
-      input_tokens: 1000,
-      output_tokens: 200,
-      cache_read_input_tokens: 4000,
-      cache_creation_input_tokens: 0,
-    } as Parameters<typeof costUsd>[1];
-    // Haiku 4.5: 1000×1 + 4000×0,1 + 200×5 = 2400 por millón
-    expect(costUsd('claude-haiku-4-5', usage)).toBeCloseTo(0.0024, 6);
+  it('cobra la caché leída a 0,1×', () => {
+    const usage = { input_tokens: 1000, output_tokens: 200, cache_read_input_tokens: 4000 };
+    // Flash-Lite: 1000×0,3 + 4000×0,03 + 200×2,5 = 920 por millón
+    expect(costUsd('gemini-3.5-flash-lite', usage)).toBeCloseTo(0.00092, 6);
   });
 });

@@ -2,10 +2,10 @@ import { z } from 'zod';
 import { receiptLineInputSchema } from './operations.ts';
 
 // Recepción automática desde el mensaje del proveedor (Hito 8.5): lo que el proveedor dice que
-// entregó, ya pasado a líneas (por Claude, en WhatsApp o por MCP), y el borrador que queda cuando
+// entregó, ya pasado a líneas (por el cliente MCP), y el borrador que queda cuando
 // algo no coincide con la orden.
 
-/** Una línea tal como la entendió Claude: el producto va por nombre, SKU o código de barras. */
+/** Una línea tal como la entendió el cliente MCP: el producto va por nombre, SKU o código de barras. */
 export const deliveredLineSchema = z.object({
   product: z.string().trim().min(1).max(200),
   quantity: z.number().positive().max(1_000_000),
@@ -38,7 +38,7 @@ export type ReceiptIssue = keyof typeof RECEIPT_ISSUES;
 export const supplierReceiptSchema = z.object({
   id: z.uuid(),
   supplierName: z.string(),
-  channel: z.enum(['whatsapp', 'mcp']),
+  channel: z.literal('mcp'),
   status: z.enum(['registered', 'draft', 'confirmed', 'discarded']),
   orderId: z.uuid().nullable(),
   orderNumber: z.number().nullable(),

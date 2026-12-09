@@ -144,7 +144,6 @@ export const reservationSchema = z.object({
   reservedUntil: z.coerce.date().nullable(),
   total: z.number(),
   customerName: z.string().nullable(),
-  customerPhone: z.string().nullable(),
   zone: z.string().nullable(),
   confirmedAt: z.coerce.date().nullable(),
   closedAt: z.coerce.date().nullable(),

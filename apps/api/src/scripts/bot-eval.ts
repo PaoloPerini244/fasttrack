@@ -1,6 +1,6 @@
 // Set de conversaciones del bot con la IA de verdad: `pnpm bot:eval [--model gemini-3.5-flash-lite]`.
 // Mide aciertos, latencia por respuesta (p50/p95, objetivo p95 ≤ 5 s) y costo; sale con error si
-// falla un caso o se pasa del objetivo. Usa GEMINI_API_KEY (modelos `gemini-*`) o ANTHROPIC_API_KEY y un Postgres local o el del CI
+// falla un caso o se pasa del objetivo. Usa GEMINI_API_KEY y un Postgres local o el del CI
 // (TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER), nunca Neon. Cuesta centavos: ~26 conversaciones.
 import { loadDotenv } from '../config/env.js';
 import { createDb } from '../db/index.js';
@@ -8,7 +8,7 @@ import { createMigrator } from '../db/migrator.js';
 import { respond } from '../modules/bot/bot.js';
 import { createDemoStore, storeMessage, type DemoKey } from '../modules/bot/demo-store.js';
 import { EVAL_CASES, type EvalCase } from '../modules/bot/eval-cases.js';
-import { llmForModel } from '../modules/bot/responder.js';
+import { createGeminiLlm } from '../modules/bot/gemini-llm.js';
 import { viewCart } from '../modules/orders/service.js';
 
 loadDotenv();
@@ -24,12 +24,12 @@ const only = process.argv.includes('--only')
   : undefined;
 const P95_TARGET_MS = 5000;
 
-const llm =
-  llmForModel(model, process.env) ??
-  (console.log(
-    `Sin clave para ${model}: el set de prueba no corre (GEMINI_API_KEY o ANTHROPIC_API_KEY).`,
-  ),
-  process.exit(0));
+const apiKey = process.env.GEMINI_API_KEY;
+if (!apiKey) {
+  console.log('Sin GEMINI_API_KEY: el set de prueba no corre.');
+  process.exit(0);
+}
+const llm = createGeminiLlm(apiKey);
 if (!ownerUrl || !appUrl || !/@(127\.0\.0\.1|localhost)[:/]/.test(ownerUrl + appUrl)) {
   throw new Error('TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER deben apuntar a un Postgres local');
 }

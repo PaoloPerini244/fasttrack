@@ -177,7 +177,6 @@ export function ReservationsPage() {
             render: (_, r) => (
               <Flex vertical>
                 <span>{r.customerName ?? 'Sin nombre'}</span>
-                <Typography.Text type="secondary">{r.customerPhone}</Typography.Text>
               </Flex>
             ),
           },
@@ -268,7 +267,7 @@ function ReservationDrawer({
             {
               key: 'c',
               label: 'Cliente',
-              children: `${r.customerName ?? 'Sin nombre'} · ${r.customerPhone ?? ''}`,
+              children: r.customerName ?? 'Sin nombre',
             },
             { key: 'd', label: 'Día', children: day(r.scheduledFor) },
             ...(r.reservedUntil && !isExpired

@@ -1,4 +1,4 @@
-import type { MovementType, OutboundStatus } from '@fasttrack/shared';
+import type { MovementType } from '@fasttrack/shared';
 import type { ColumnType, Generated } from 'kysely';
 
 type CreatedAt = ColumnType<Date, never, never>;
@@ -8,7 +8,6 @@ export interface TenantsTable {
   id: Generated<string>;
   name: string;
   slug: string;
-  whatsapp_phone_number_id: string | null;
   count_recount_quantity: NumericDefault;
   count_recount_value: NumericDefault;
   manager_adjust_limit: NumericDefault;
@@ -130,7 +129,6 @@ export interface SuppliersTable extends BrandsTable {
   phone: string | null;
   email: string | null;
   notes: string | null;
-  wa_bsuid: ColumnType<string | null, string | null | undefined, string | null>;
 }
 
 export type ProductUnit = 'unit' | 'kg' | 'l';
@@ -357,7 +355,7 @@ export interface ReceiptLinesTable {
   expires_on: string | null;
 }
 
-export type ReceiptChannel = 'panel' | 'whatsapp' | 'mcp';
+export type ReceiptChannel = 'panel' | 'mcp';
 export type SupplierReceiptStatus = 'registered' | 'draft' | 'confirmed' | 'discarded';
 
 /** Línea entendida de un mensaje del proveedor y cómo se cruzó con la orden. */
@@ -377,7 +375,7 @@ export interface SupplierReceiptsTable {
   id: Generated<string>;
   tenant_id: string;
   supplier_id: string;
-  channel: 'whatsapp' | 'mcp';
+  channel: 'mcp';
   source_ref: string;
   source_text: string;
   order_id: string | null;
@@ -458,23 +456,11 @@ export interface StockAlertsTable {
   resolved_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
 }
 
-export interface WebhookEventsTable {
-  id: Generated<string>;
-  tenant_id: string | null;
-  source: 'whatsapp';
-  payload: unknown;
-  messages: Generated<number>;
-  statuses: Generated<number>;
-  received_at: CreatedAt;
-  /** Null mientras espera a la API (lo guardó el Worker de Cloudflare). */
-  processed_at: Date | null;
-}
-
 export interface CustomersTable {
   id: Generated<string>;
   tenant_id: string;
-  wa_id: string | null;
-  bsuid: string | null;
+  /** Id del cliente en el canal (`web:<sesión>`). */
+  external_id: string;
   name: string | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
@@ -490,7 +476,9 @@ export interface ConversationsTable {
   updated_at: UpdatedAt;
 }
 
-export type MessageStatus = 'received' | 'handled' | OutboundStatus;
+/** Estado de un mensaje: entrante recibido o atendido; saliente enviado o fallido. */
+export type MessageStatus =
+  'received' | 'handled' | 'pending' | 'accepted' | 'sent' | 'delivered' | 'read' | 'failed';
 
 /** Un paso de la traza de un mensaje: qué pasó y cuántos ms desde que llegó. */
 export interface TraceStep {
@@ -504,7 +492,8 @@ export interface MessagesTable {
   tenant_id: string;
   conversation_id: string;
   direction: 'in' | 'out';
-  wamid: string | null;
+  /** Id del entrante en el canal (dedupe); null en los salientes. */
+  external_id: string | null;
   kind: string;
   body: string | null;
   payload: unknown;
@@ -623,29 +612,6 @@ export interface LlmUsageTable {
   created_at: CreatedAt;
 }
 
-export type PaymentReceiptStatus = 'pending' | 'approved' | 'rejected';
-
-export interface PaymentReceiptsTable {
-  id: Generated<string>;
-  tenant_id: string;
-  order_id: string;
-  message_id: string;
-  storage_key: string;
-  content_type: string;
-  size_bytes: number;
-  amount: ColumnType<string | null, string | number | null | undefined, string | number | null>;
-  paid_on: ColumnType<string | null, string | null | undefined, string | null>;
-  destination: string | null;
-  operation_number: string | null;
-  payer_name: string | null;
-  issues: ColumnType<string[], string[] | undefined, string[]>;
-  status: ColumnType<PaymentReceiptStatus, PaymentReceiptStatus | undefined, PaymentReceiptStatus>;
-  reject_reason: string | null;
-  reviewed_by: string | null;
-  reviewed_at: Date | null;
-  created_at: CreatedAt;
-}
-
 export interface OrderEventsTable {
   id: Generated<string>;
   tenant_id: string;
@@ -654,7 +620,6 @@ export interface OrderEventsTable {
   note: string | null;
   user_id: string | null;
   message_id: string | null;
-  notified_at: Date | null;
   created_at: CreatedAt;
 }
 
@@ -691,7 +656,6 @@ export interface Database {
   inventory_count_lines: InventoryCountLinesTable;
   stock_daily_snapshots: StockDailySnapshotsTable;
   stock_alerts: StockAlertsTable;
-  webhook_events: WebhookEventsTable;
   customers: CustomersTable;
   conversations: ConversationsTable;
   messages: MessagesTable;
@@ -701,7 +665,6 @@ export interface Database {
   order_lines: OrderLinesTable;
   stock_reservations: StockReservationsTable;
   llm_usage: LlmUsageTable;
-  payment_receipts: PaymentReceiptsTable;
   order_events: OrderEventsTable;
   supplier_receipts: SupplierReceiptsTable;
   oauth_clients: OAuthClientsTable;

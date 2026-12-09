@@ -23,8 +23,8 @@ import { hashToken, newToken } from '../auth/sessions.js';
 
 // Servidor de autorización OAuth 2.1 del MCP (Hito 8.5). El SDK (`mcpAuthRouter`) atiende los
 // metadatos, el registro dinámico, PKCE y el endpoint de tokens; acá se guarda todo en Postgres y
-// la persona entra con su usuario de Fasttrack. La identidad la da ese login, no la cuenta de
-// Claude; el permiso es el del rol (`stock.receive`).
+// la persona entra con su usuario de Fasttrack. La identidad la da ese login, no la cuenta del
+// cliente MCP; el permiso es el del rol (`stock.receive`).
 
 export const MCP_SCOPE = 'stock.receive';
 const REQUEST_TTL_MS = 10 * 60 * 1000;
@@ -276,7 +276,7 @@ export function oauthLoginRoutes(db: Db): Router {
         res
           .status(400)
           .type('text')
-          .send('El pedido de conexión venció. Volvé a conectar desde Claude.');
+          .send('El pedido de conexión venció. Volvé a conectar desde tu cliente MCP.');
         return;
       }
       const user = await db

@@ -14,18 +14,18 @@ import { audit } from '../audit.js';
 import type { Actor } from '../inventory/service.js';
 import { receiveOrder } from '../purchases/service.js';
 
-// Recepción automática desde el mensaje del proveedor (Hito 8.5). Claude pasa el mensaje a líneas
-// (WhatsApp o MCP); acá se cruzan con las órdenes abiertas de ESE proveedor. Si todo coincide
+// Recepción automática desde el mensaje del proveedor (Hito 8.5). El cliente MCP pasa el mensaje a
+// líneas; acá se cruzan con las órdenes abiertas de ESE proveedor. Si todo coincide
 // dentro de la tolerancia, se recibe solo; si no, queda un borrador que alguien confirma o
 // descarta en el panel. Cada mensaje se procesa una vez (canal + referencia únicos).
 
-export type SupplierChannel = 'whatsapp' | 'mcp';
+export type SupplierChannel = 'mcp';
 
 export interface DeliveryMessage extends DeliveryInput {
   tenantId: string;
   supplierId: string;
   channel: SupplierChannel;
-  /** wamid o id del pedido MCP: la misma referencia no se carga dos veces. */
+  /** Id del pedido MCP: la misma referencia no se carga dos veces. */
   sourceRef: string;
   text: string;
   /** Quien lo cargó (MCP); null si llegó del número del proveedor. */
@@ -353,7 +353,7 @@ export async function registerDelivery(db: Db, msg: DeliveryMessage): Promise<De
   };
 }
 
-/** Resumen para contestarle al proveedor (o a Claude por MCP). */
+/** Resumen para contestarle al proveedor (o al cliente MCP). */
 export function describeResult(r: DeliveryResult): string {
   const order = r.orderNumber ? label(r.orderNumber) : 'sin orden';
   const items = r.lines.map((l) => `- ${l.quantity} × ${l.productName ?? l.text}`).join('\n');

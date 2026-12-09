@@ -1,4 +1,3 @@
-import type Anthropic from '@anthropic-ai/sdk';
 import { localDate, reservationDays, type FulfillmentMode } from '@fasttrack/shared';
 import type { Db } from '../../db/index.js';
 import type { TraceStep } from '../../db/types.js';
@@ -21,15 +20,13 @@ import {
   type CustomerScope,
   type TenantReservationSettings,
 } from '../orders/service.js';
-import { BUSINESS_INFO, costUsd, SYSTEM_PROMPT, systemBlocks, TOOLS } from './prompt.js';
+import type { LlmClient, LlmMessage, LlmToolResultBlock } from './llm.js';
+import { BUSINESS_INFO, costUsd, SYSTEM_PROMPT, TOOLS } from './prompt.js';
+
+export type { LlmClient } from './llm.js';
 
 // El bot no conoce el canal: recibe un mensaje ya identificado (negocio, cliente, conversación) y
-// devuelve qué contestar. WhatsApp es un canal que lo llama (💬 Bot de WhatsApp).
-
-/** Lo mínimo del SDK que usa el bot: se inyecta para los tests y el set de prueba. */
-export interface LlmClient {
-  create(params: Anthropic.MessageCreateParamsNonStreaming): Promise<Anthropic.Message>;
-}
+// devuelve qué contestar. El chat web «Probá el bot» es el canal que lo llama.
 
 export interface BotDeps {
   db: Db;
@@ -299,7 +296,7 @@ async function runTool(
   }
 }
 
-/** Botones: los resuelve el backend sin llamar a Claude (confirmar exige el botón). */
+/** Botones: los resuelve el backend sin llamar a la IA (confirmar exige el botón). */
 async function handleChoice(
   deps: BotDeps,
   input: BotInput,
@@ -353,7 +350,7 @@ async function handleChoice(
 }
 
 /** Historial reciente de la conversación como turnos user/assistant (los seguidos se juntan). */
-async function history(db: Db, input: BotInput, today: string): Promise<Anthropic.MessageParam[]> {
+async function history(db: Db, input: BotInput, today: string): Promise<LlmMessage[]> {
   const rows = await db
     .selectFrom('messages')
     .select(['id', 'direction', 'body', 'kind'])
@@ -365,7 +362,7 @@ async function history(db: Db, input: BotInput, today: string): Promise<Anthropi
     .orderBy('id', 'desc')
     .limit(HISTORY_LIMIT)
     .execute();
-  const turns: Anthropic.MessageParam[] = [];
+  const turns: LlmMessage[] = [];
   for (const r of rows.reverse()) {
     const role = r.direction === 'in' ? 'user' : 'assistant';
     const text = role === 'user' ? sanitizeInput(r.body ?? '') : (r.body ?? '');
@@ -384,7 +381,7 @@ async function history(db: Db, input: BotInput, today: string): Promise<Anthropi
 }
 
 /**
- * Responde un mensaje: botón → backend; texto → Claude con herramientas (como máximo
+ * Responde un mensaje: botón → backend; texto → la IA con herramientas (como máximo
  * `maxToolRounds` vueltas con herramientas y una final sin ellas). Registra el gasto en
  * `llm_usage` y deja la traza por paso.
  */
@@ -423,7 +420,6 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
     input_tokens: 0,
     output_tokens: 0,
     cache_read_input_tokens: 0,
-    cache_creation_input_tokens: 0,
   };
   const tools: string[] = [];
   let text: string;
@@ -434,37 +430,30 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
     const response = await deps.llm.create({
       model: deps.model,
       max_tokens: MAX_TOKENS,
-      system: systemBlocks(),
+      system: SYSTEM_PROMPT,
       tools: TOOLS,
       tool_choice: lastRound ? { type: 'none' } : { type: 'auto' },
-      // Haiku 4.5 va sin razonamiento; en los modelos 5.x se baja el esfuerzo (latencia de chat).
-      ...(deps.model.startsWith('claude-haiku')
-        ? {}
-        : { output_config: { effort: 'low' as const } }),
       messages,
     });
     rounds += 1;
     totals.input_tokens += response.usage.input_tokens;
     totals.output_tokens += response.usage.output_tokens;
-    totals.cache_read_input_tokens += response.usage.cache_read_input_tokens ?? 0;
-    totals.cache_creation_input_tokens += response.usage.cache_creation_input_tokens ?? 0;
+    totals.cache_read_input_tokens += response.usage.cache_read_input_tokens;
     trace.push({
       step: `llm_${rounds}`,
       ms: at(),
-      detail: `${response.stop_reason} in=${response.usage.input_tokens} cache=${response.usage.cache_read_input_tokens ?? 0}`,
+      detail: `${response.stop_reason} in=${response.usage.input_tokens} cache=${response.usage.cache_read_input_tokens}`,
     });
 
     text = response.content
-      .filter((b): b is Anthropic.TextBlock => b.type === 'text')
+      .filter((b) => b.type === 'text')
       .map((b) => b.text)
       .join('\n');
-    const calls = response.content.filter(
-      (b): b is Anthropic.ToolUseBlock => b.type === 'tool_use',
-    );
+    const calls = response.content.filter((b) => b.type === 'tool_use');
     if (response.stop_reason !== 'tool_use' || calls.length === 0 || lastRound) break;
 
     messages.push({ role: 'assistant', content: response.content });
-    const results: Anthropic.ToolResultBlockParam[] = [];
+    const results: LlmToolResultBlock[] = [];
     for (const call of calls) {
       tools.push(call.name);
       try {
@@ -491,7 +480,7 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
   }
 
   const ms = at();
-  const cost = costUsd(deps.model, totals as Anthropic.Usage);
+  const cost = costUsd(deps.model, totals);
   await deps.db
     .insertInto('llm_usage')
     .values({
@@ -503,7 +492,7 @@ export async function respond(deps: BotDeps, input: BotInput): Promise<BotResult
       input_tokens: totals.input_tokens,
       output_tokens: totals.output_tokens,
       cache_read_tokens: totals.cache_read_input_tokens,
-      cache_write_tokens: totals.cache_creation_input_tokens,
+      cache_write_tokens: 0,
       cost_usd: cost.toFixed(6),
       ms,
     })

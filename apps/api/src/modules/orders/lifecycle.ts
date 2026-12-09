@@ -2,13 +2,12 @@ import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
 import type { OrderStatus } from '../../db/types.js';
 import { AppError } from '../../http/errors.js';
-import type { FileStorage } from '../files/storage.js';
 import { recordMovement, type Actor, type Trx } from '../inventory/service.js';
-import { paymentHoldUntil, releaseReservations, reservationSettings } from './service.js';
+import { releaseReservations } from './service.js';
 
-// Ciclo del pedido desde el panel (💬 › Estados del pedido): aprobar o rechazar el comprobante,
-// preparar, despachar, entregar (la reserva se convierte en venta: movimientos `SALE`) y cancelar.
-// Cada cambio deja un evento en `order_events`; el worker avisa al cliente por WhatsApp.
+// Ciclo del pedido desde el panel (💬 › Estados del pedido): marcar pagado (la transferencia la
+// confirma una persona), preparar, despachar, entregar (la reserva se convierte en venta:
+// movimientos `SALE`) y cancelar. Cada cambio deja un evento en `order_events`.
 
 /** Estados desde los que se puede pasar a cada uno (el panel solo ofrece estos). */
 const FROM: Partial<Record<OrderStatus, readonly OrderStatus[]>> = {
@@ -29,8 +28,6 @@ export async function recordOrderEvent(
     status: OrderStatus;
     note?: string | null;
     userId?: string | null;
-    /** true: el cliente ya se enteró por otro lado (respuesta del bot); no se avisa. */
-    notified?: boolean;
   },
 ): Promise<void> {
   await trx
@@ -41,7 +38,6 @@ export async function recordOrderEvent(
       status: event.status,
       note: event.note ?? null,
       user_id: event.userId ?? null,
-      notified_at: event.notified ? new Date() : null,
     })
     .execute();
 }
@@ -85,9 +81,6 @@ export const STATUS_LABEL: Record<OrderStatus, string> = {
 
 // ── Lectura ──────────────────────────────────────────────────────────────────
 
-/** Teléfono con solo los últimos 4 dígitos: el panel de la demo es público. */
-const maskPhone = (waId: string | null) => (waId ? `••• ${waId.slice(-4)}` : null);
-
 export async function listOrders(db: Db, actor: Actor, filter: { open: boolean }) {
   const rows = await db
     .selectFrom('orders as o')
@@ -99,12 +92,9 @@ export async function listOrders(db: Db, actor: Actor, filter: { open: boolean }
       'o.status',
       sql<number>`o.total::float8`.as('total'),
       'c.name as customerName',
-      'c.wa_id',
       'z.name as zone',
       'o.confirmed_at as confirmedAt',
       'o.updated_at as updatedAt',
-      sql<number>`(select count(*)::int from payment_receipts r
-        where r.order_id = o.id and r.status = 'pending')`.as('pendingReceipts'),
     ])
     .where('o.tenant_id', '=', actor.tenantId)
     .where('o.status', '<>', 'cart')
@@ -114,16 +104,10 @@ export async function listOrders(db: Db, actor: Actor, filter: { open: boolean }
     .orderBy('o.updated_at', 'desc')
     .limit(100)
     .execute();
-  return rows.map(({ wa_id, ...r }) => ({ ...r, customerPhone: maskPhone(wa_id) }));
+  return rows;
 }
 
-export async function orderDetail(
-  db: Db,
-  actor: Actor,
-  storage: FileStorage,
-  orderId: string,
-  canManage: boolean,
-) {
+export async function orderDetail(db: Db, actor: Actor, orderId: string, canManage: boolean) {
   const order = await db
     .selectFrom('orders as o')
     .innerJoin('customers as c', 'c.id', 'o.customer_id')
@@ -143,7 +127,6 @@ export async function orderDetail(
       'o.delivered_at as deliveredAt',
       'o.cancel_reason as cancelReason',
       'c.name as customerName',
-      'c.wa_id',
       'z.name as zone',
     ])
     .where('o.tenant_id', '=', actor.tenantId)
@@ -153,7 +136,7 @@ export async function orderDetail(
   if (!order || (actor.branchId !== null && order.branch_id !== actor.branchId)) {
     throw new AppError(404, 'not_found', 'No existe el pedido');
   }
-  const [lines, receipts, events] = await Promise.all([
+  const [lines, events] = await Promise.all([
     db
       .selectFrom('order_lines as l')
       .innerJoin('products as p', 'p.id', 'l.product_id')
@@ -168,91 +151,31 @@ export async function orderDetail(
       .orderBy('p.name')
       .execute(),
     db
-      .selectFrom('payment_receipts')
-      .select([
-        'id',
-        'status',
-        'storage_key',
-        'content_type as contentType',
-        sql<number | null>`amount::float8`.as('amount'),
-        'paid_on as paidOn',
-        'destination',
-        'operation_number as operationNumber',
-        'payer_name as payerName',
-        'issues',
-        'reject_reason as rejectReason',
-        'reviewed_at as reviewedAt',
-        'created_at as createdAt',
-      ])
-      .where('order_id', '=', orderId)
-      .orderBy('created_at', 'desc')
-      .execute(),
-    db
       .selectFrom('order_events as e')
       .leftJoin('users as u', 'u.id', 'e.user_id')
-      .select([
-        'e.id',
-        'e.status',
-        'e.note',
-        'u.name as userName',
-        'e.notified_at as notifiedAt',
-        'e.created_at as createdAt',
-      ])
+      .select(['e.id', 'e.status', 'e.note', 'u.name as userName', 'e.created_at as createdAt'])
       .where('e.order_id', '=', orderId)
       .orderBy('e.created_at')
       .execute(),
   ]);
-  const { wa_id, address, ...rest } = order;
+  const { address, ...rest } = order;
   return {
     ...rest,
     branch_id: undefined,
-    // La dirección y el comprobante solo los ve quien gestiona pedidos (datos personales).
+    // La dirección solo la ve quien gestiona pedidos (datos personales).
     address: canManage ? address : null,
-    customerPhone: maskPhone(wa_id),
     lines,
-    receipts: await Promise.all(
-      receipts.map(async ({ storage_key, ...r }) => ({
-        ...r,
-        url: canManage ? await storage.presignGet(storage_key, r.contentType) : null,
-      })),
-    ),
     events,
   };
 }
 
 // ── Acciones ─────────────────────────────────────────────────────────────────
 
-/** Aprueba el comprobante: el pedido pasa a pagado (la reserva queda hasta la entrega). */
-export async function approvePayment(db: Db, actor: Actor, orderId: string, receiptId: string) {
+/** Marca el pedido como pagado (transferencia confirmada por una persona); la reserva queda hasta la entrega. */
+export async function markPaid(db: Db, actor: Actor, orderId: string) {
   await db.transaction().execute(async (trx) => {
     const order = await lockOrder(trx, actor, orderId, 'paid');
-    const receipt = await trx
-      .selectFrom('payment_receipts')
-      .select(['id', 'status', 'operation_number'])
-      .where('id', '=', receiptId)
-      .where('order_id', '=', order.id)
-      .executeTakeFirst();
-    if (!receipt) throw new AppError(404, 'not_found', 'No existe el comprobante');
-    if (receipt.status !== 'pending') {
-      throw new AppError(409, 'conflict', 'Ese comprobante ya fue revisado');
-    }
     const now = new Date();
-    try {
-      await trx
-        .updateTable('payment_receipts')
-        .set({ status: 'approved', reviewed_by: actor.userId, reviewed_at: now })
-        .where('id', '=', receipt.id)
-        .execute();
-    } catch (err) {
-      if ((err as { constraint?: string }).constraint === 'payment_receipts_operation_key') {
-        throw new AppError(
-          409,
-          'conflict',
-          `El número de operación ${receipt.operation_number} ya se aprobó en otro pedido`,
-        );
-      }
-      throw err;
-    }
     await trx
       .updateTable('orders')
       .set({ status: 'paid', paid_at: now, reserved_until: null, updated_at: now })
@@ -262,74 +185,6 @@ export async function approvePayment(db: Db, actor: Actor, orderId: string, rece
       tenantId: actor.tenantId,
       orderId: order.id,
       status: 'paid',
-      userId: actor.userId,
-    });
-  });
-}
-
-/**
- * Rechaza el comprobante: el pedido vuelve a «confirmado» y la reserva se extiende para que el
- * cliente mande otro.
- */
-export async function rejectPayment(
-  db: Db,
-  actor: Actor,
-  orderId: string,
-  receiptId: string,
-  reason: string,
-) {
-  await db.transaction().execute(async (trx) => {
-    const order = await trx
-      .selectFrom('orders')
-      .select(['id', 'status', 'branch_id'])
-      .where('tenant_id', '=', actor.tenantId)
-      .where('id', '=', orderId)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!order || (actor.branchId !== null && order.branch_id !== actor.branchId)) {
-      throw new AppError(404, 'not_found', 'No existe el pedido');
-    }
-    const receipt = await trx
-      .selectFrom('payment_receipts')
-      .select(['id', 'status'])
-      .where('id', '=', receiptId)
-      .where('order_id', '=', order.id)
-      .executeTakeFirst();
-    if (!receipt) throw new AppError(404, 'not_found', 'No existe el comprobante');
-    if (receipt.status !== 'pending') {
-      throw new AppError(409, 'conflict', 'Ese comprobante ya fue revisado');
-    }
-    const now = new Date();
-    await trx
-      .updateTable('payment_receipts')
-      .set({
-        status: 'rejected',
-        reject_reason: reason,
-        reviewed_by: actor.userId,
-        reviewed_at: now,
-      })
-      .where('id', '=', receipt.id)
-      .execute();
-    if (order.status !== 'payment_reported') return;
-    // ¿Queda otro comprobante sin revisar? Entonces el pedido sigue con el pago informado.
-    const pending = await trx
-      .selectFrom('payment_receipts')
-      .select('id')
-      .where('order_id', '=', order.id)
-      .where('status', '=', 'pending')
-      .executeTakeFirst();
-    if (pending) return;
-    const until = paymentHoldUntil(now, await reservationSettings(trx, actor.tenantId));
-    await trx
-      .updateTable('orders')
-      .set({ status: 'confirmed', reserved_until: until, updated_at: now })
-      .where('id', '=', order.id)
-      .execute();
-    await recordOrderEvent(trx, {
-      tenantId: actor.tenantId,
-      orderId: order.id,
-      status: 'confirmed',
-      note: reason,
       userId: actor.userId,
     });
   });

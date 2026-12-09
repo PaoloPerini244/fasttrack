@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-// Chat público «Probá el bot»: el mismo bot de WhatsApp, desde la web y sin login.
+// Chat público «Probá el bot»: el bot desde la web y sin login.
 
 export const DEMO_CHAT_PATH = '/v1/demo/chat';
 export const DEMO_CHAT_MAX_CHARS = 500;

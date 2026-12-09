@@ -160,7 +160,7 @@ export function useSaveStockSettings() {
   });
 }
 
-// Recepciones que llegaron por mensaje del proveedor (WhatsApp o Claude por MCP).
+// Recepciones que llegaron por mensaje del proveedor (cargadas por MCP).
 export const useSupplierDrafts = () =>
   useQuery({
     queryKey: [...purchasesKey, 'supplier-drafts'],

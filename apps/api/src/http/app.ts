@@ -13,7 +13,6 @@ import { demoChatRoutes } from '../modules/demo-chat/routes.js';
 import type { DemoChatDeps } from '../modules/demo-chat/service.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
 import { mcpRoutes } from '../modules/mcp/server.js';
-import { createMemoryStorage, type FileStorage } from '../modules/files/storage.js';
 import { reservationRoutes } from '../modules/orders/reservation-routes.js';
 import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
@@ -32,7 +31,6 @@ export interface AppDeps {
   /** Cookie `Secure` (en producción, siempre). */
   secureCookies?: boolean;
   /** Comprobantes de pago (S3; en memoria si no hay credenciales). */
-  storage?: FileStorage;
   /**
    * Secreto compartido con el Worker de Cloudflare: con él, solo se atiende lo que pasa por el
    * Worker (salvo /health) y se toma la IP real del cliente; habilita las rutas /internal.
@@ -60,7 +58,6 @@ export function createApp({
   limitStore,
   secureCookies = false,
   publicUrl = 'http://localhost:3000',
-  storage = createMemoryStorage(),
   internalSecret,
   demoViewerEmail,
   demoChat: demoChatDeps,
@@ -130,7 +127,7 @@ export function createApp({
   app.use('/v1/purchases', purchaseRoutes(db));
   app.use('/v1/counts', countRoutes(db));
   app.use('/v1/reports', reportRoutes(db));
-  app.use('/v1/orders', orderRoutes(db, storage));
+  app.use('/v1/orders', orderRoutes(db));
   app.use('/v1/reservations', reservationRoutes(db));
 
   app.use(notFound);
