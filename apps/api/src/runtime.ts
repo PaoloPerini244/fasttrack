@@ -3,7 +3,7 @@ import type { Logger } from 'pino';
 import { s3Config, senderConfig, type Config } from './config/env.js';
 import type { Db } from './db/index.js';
 import { withDailyBudget } from './modules/bot/budget.js';
-import { createBotResponder, createLlmClient } from './modules/bot/responder.js';
+import { createBotResponder, llmForModel } from './modules/bot/responder.js';
 import { createMemoryStorage, createS3Storage } from './modules/files/storage.js';
 import { startOrderNotifier } from './modules/orders/notify.js';
 import { startOrderJobs } from './modules/orders/worker.js';
@@ -44,12 +44,12 @@ export async function startWorker(
     const client = createWhatsAppClient(sender);
     const s3 = s3Config(config);
     if (!s3) logger.warn('Sin S3_*: los comprobantes quedan en memoria (se pierden al reiniciar)');
-    const llm = config.ANTHROPIC_API_KEY ? createLlmClient(config.ANTHROPIC_API_KEY) : undefined;
+    const llm = llmForModel(config.BOT_MODEL, config);
     const bot: Responder = llm
       ? withDailyBudget(
           db,
           config.BOT_DAILY_BUDGET_USD,
-          createBotResponder(db, config.ANTHROPIC_API_KEY as string, config.BOT_MODEL, llm),
+          createBotResponder(db, config.BOT_MODEL, llm),
           logger,
         )
       : (inbound) => Promise.resolve({ reply: echoReply(inbound.kind, inbound.body), trace: [] });
@@ -76,7 +76,10 @@ export async function startWorker(
       logger,
       template: { name: config.WA_ORDER_TEMPLATE, language: config.WA_TEMPLATE_LANG },
     });
-    if (!llm) logger.warn('Sin ANTHROPIC_API_KEY: el bot contesta con eco y no lee comprobantes');
+    if (!llm)
+      logger.warn(
+        `Sin clave para ${config.BOT_MODEL}: el bot contesta con eco y no lee comprobantes`,
+      );
   } else {
     logger.warn('WhatsApp sin configurar: los mensajes quedan en la cola hasta cargar WA_*');
   }

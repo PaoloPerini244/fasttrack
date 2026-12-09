@@ -2,7 +2,7 @@ import { loadDotenv, parseConfig, s3Config } from './config/env.js';
 import { createDb } from './db/index.js';
 import { createApp } from './http/app.js';
 import { createFakeLlm } from './modules/bot/fake-llm.js';
-import { createLlmClient } from './modules/bot/responder.js';
+import { llmForModel } from './modules/bot/responder.js';
 import { createS3Storage } from './modules/files/storage.js';
 import { createLogger } from './logger.js';
 import { startWorker } from './runtime.js';
@@ -14,12 +14,9 @@ const db = createDb(config.DATABASE_URL);
 // En Render gratis los trabajos corren en este mismo proceso (RUN_WORKER=true).
 const worker = config.RUN_WORKER ? await startWorker(config, db, logger) : undefined;
 const s3 = s3Config(config);
-const llm = config.ANTHROPIC_API_KEY
-  ? createLlmClient(config.ANTHROPIC_API_KEY)
-  : config.BOT_FAKE_LLM
-    ? createFakeLlm()
-    : undefined;
-if (!llm) logger.warn('Sin ANTHROPIC_API_KEY: el chat «Probá el bot» responde 503');
+const llm =
+  llmForModel(config.BOT_MODEL, config) ?? (config.BOT_FAKE_LLM ? createFakeLlm() : undefined);
+if (!llm) logger.warn(`Sin clave para ${config.BOT_MODEL}: el chat «Probá el bot» responde 503`);
 const demoChat = llm
   ? {
       db,

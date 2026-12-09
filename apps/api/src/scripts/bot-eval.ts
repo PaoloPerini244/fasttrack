@@ -1,6 +1,6 @@
-// Set de conversaciones del bot con Claude de verdad: `pnpm bot:eval [--model claude-sonnet-5-5]`.
+// Set de conversaciones del bot con la IA de verdad: `pnpm bot:eval [--model gemini-3.5-flash-lite]`.
 // Mide aciertos, latencia por respuesta (p50/p95, objetivo p95 ≤ 5 s) y costo; sale con error si
-// falla un caso o se pasa del objetivo. Usa ANTHROPIC_API_KEY y un Postgres local o el del CI
+// falla un caso o se pasa del objetivo. Usa GEMINI_API_KEY (modelos `gemini-*`) o ANTHROPIC_API_KEY y un Postgres local o el del CI
 // (TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER), nunca Neon. Cuesta centavos: ~26 conversaciones.
 import { loadDotenv } from '../config/env.js';
 import { createDb } from '../db/index.js';
@@ -8,34 +8,34 @@ import { createMigrator } from '../db/migrator.js';
 import { respond } from '../modules/bot/bot.js';
 import { createDemoStore, storeMessage, type DemoKey } from '../modules/bot/demo-store.js';
 import { EVAL_CASES, type EvalCase } from '../modules/bot/eval-cases.js';
-import { createLlmClient } from '../modules/bot/responder.js';
+import { llmForModel } from '../modules/bot/responder.js';
 import { viewCart } from '../modules/orders/service.js';
 
 loadDotenv();
-const apiKey = process.env.ANTHROPIC_API_KEY;
 const ownerUrl = process.env.TEST_DATABASE_URL_OWNER;
 const appUrl = process.env.TEST_DATABASE_URL;
 const argModel = process.argv.indexOf('--model');
 const model =
-  argModel > 0 ? (process.argv[argModel + 1] ?? '') : (process.env.BOT_MODEL ?? 'claude-haiku-4-5');
+  argModel > 0
+    ? (process.argv[argModel + 1] ?? '')
+    : (process.env.BOT_MODEL ?? 'gemini-3.5-flash-lite');
 const only = process.argv.includes('--only')
   ? process.argv[process.argv.indexOf('--only') + 1]
   : undefined;
 const P95_TARGET_MS = 5000;
 
-if (!apiKey) {
-  console.log(
-    'Sin ANTHROPIC_API_KEY: el set de prueba no corre (ver ✅ Pasos del usuario › Hito 8).',
-  );
-  process.exit(0);
-}
+const llm =
+  llmForModel(model, process.env) ??
+  (console.log(
+    `Sin clave para ${model}: el set de prueba no corre (GEMINI_API_KEY o ANTHROPIC_API_KEY).`,
+  ),
+  process.exit(0));
 if (!ownerUrl || !appUrl || !/@(127\.0\.0\.1|localhost)[:/]/.test(ownerUrl + appUrl)) {
   throw new Error('TEST_DATABASE_URL y TEST_DATABASE_URL_OWNER deben apuntar a un Postgres local');
 }
 
 const owner = createDb(ownerUrl, 1);
 const db = createDb(appUrl, 4);
-const llm = createLlmClient(apiKey);
 const run = Date.now().toString(36);
 
 async function runCase(store: Awaited<ReturnType<typeof createDemoStore>>, c: EvalCase, i: number) {

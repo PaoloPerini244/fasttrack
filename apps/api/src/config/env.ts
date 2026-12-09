@@ -29,9 +29,11 @@ const envSchema = z
       .default('v27.0'),
     WA_CAP_PER_CUSTOMER: z.coerce.number().int().positive().default(15),
     WA_CAP_TOTAL: z.coerce.number().int().positive().default(30),
-    // Bot con Claude: sin clave, el canal contesta con el eco del Hito 7.
+    // Bot: el proveedor sale de BOT_MODEL (`gemini-*` → GEMINI_API_KEY; el resto, Claude con
+    // ANTHROPIC_API_KEY). Sin la clave del proveedor, el canal contesta con el eco del Hito 7.
     ANTHROPIC_API_KEY: z.string().min(1).optional(),
-    BOT_MODEL: z.string().min(1).default('claude-haiku-4-5'),
+    GEMINI_API_KEY: z.string().min(1).optional(),
+    BOT_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
     // Aviso de estado del pedido fuera de la ventana de 24 h: plantilla de utilidad aprobada en Meta
     // con dos variables ({{1}} número de pedido, {{2}} estado).
     WA_ORDER_TEMPLATE: z.string().min(1).default('pedido_actualizado'),
@@ -49,7 +51,7 @@ const envSchema = z
     INTERNAL_SECRET: z.string().min(32).optional(),
     // Demo pública: el mail del usuario `viewer` con el que entra cualquiera (solo lectura).
     DEMO_VIEWER_EMAIL: z.email().optional(),
-    // Tope diario de gasto en Claude (USD): pasado el tope, el bot contesta un mensaje fijo.
+    // Tope diario de gasto en la IA (USD, estimado con el precio del nivel pago): pasado el tope, el bot contesta un mensaje fijo.
     BOT_DAILY_BUDGET_USD: z.coerce.number().positive().default(1),
     // Chat público «Probá el bot» (negocio de la demo). BOT_FAKE_LLM: bot falso para el CI.
     DEMO_TENANT_SLUG: z.string().min(1).default('demo'),

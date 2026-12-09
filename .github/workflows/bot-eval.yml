@@ -1,13 +1,13 @@
 name: Bot eval
 
 # Set de conversaciones del bot con Claude de verdad (`pnpm bot:eval`), contra un Postgres de servicio.
-# Solo a mano: cuesta centavos por modelo. Usa el secreto ANTHROPIC_API_KEY del repo.
+# Solo a mano: cuesta centavos por modelo. Usa los secretos GEMINI_API_KEY (modelos gemini-*) y ANTHROPIC_API_KEY del repo.
 on:
   workflow_dispatch:
     inputs:
       models:
         description: Modelos a comparar (JSON)
-        default: '["claude-haiku-4-5", "claude-sonnet-5-5"]'
+        default: '["gemini-3.5-flash-lite"]'
 
 permissions:
   contents: read
@@ -46,4 +46,5 @@ jobs:
       - name: Eval con ${{ matrix.model }}
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: pnpm --filter @fasttrack/api bot:eval --model ${{ matrix.model }}

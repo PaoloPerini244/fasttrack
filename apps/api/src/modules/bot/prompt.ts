@@ -7,6 +7,9 @@ import type Anthropic from '@anthropic-ai/sdk';
 export const MODEL_PRICES: Record<string, { input: number; output: number }> = {
   'claude-haiku-4-5': { input: 1, output: 5 },
   'claude-sonnet-5-5': { input: 2, output: 10 },
+  // Nivel pago de Gemini; en el gratis no se cobra, pero el tope diario estima con este precio.
+  'gemini-3.5-flash': { input: 1.5, output: 9 },
+  'gemini-3.5-flash-lite': { input: 0.3, output: 2.5 },
 };
 
 export function costUsd(model: string, usage: Anthropic.Usage): number {
