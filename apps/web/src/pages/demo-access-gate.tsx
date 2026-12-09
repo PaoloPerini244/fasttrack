@@ -63,11 +63,14 @@ export function DemoAccessGate({ children }: { children: ReactNode }) {
           setState({ status: 'open' });
         })
         .catch((error: unknown) => {
-          if (isDemoCodeError(error)) setDemoCode(null);
-          setState({
-            status: 'locked',
-            notice: error instanceof ApiError ? error.message : 'No pude comprobar el código.',
-          });
+          // Solo un código rechazado vuelve a la tarjeta. Si no se pudo comprobar (API dormida,
+          // tope de pedidos), se entra igual: el chat avisa si después la API lo rechaza.
+          if (!isDemoCodeError(error)) {
+            setState({ status: 'open' });
+            return;
+          }
+          setDemoCode(null);
+          setState({ status: 'locked', notice: error.message });
         });
     }
     return onDemoCodeRejected((notice) => {

@@ -33,12 +33,15 @@ export function demoChatRoutes(deps: DemoChatDeps | undefined): Router {
   return router;
 }
 
-/** `POST /v1/demo/access`: comprueba el código de invitación sin gastar mensajes. */
+/**
+ * `POST /v1/demo/access`: comprueba el código de invitación sin gastar mensajes. Cada carga de
+ * `/probar` lo llama; adivinar códigos lo frena el tope de intentos fallidos de `checkDemoInvite`.
+ */
 export function demoAccessRoutes(db: Db, tenantSlug: string | undefined): Router {
   const router = Router();
   router.post(
     '/',
-    rateLimit('demo-access-ip', { limit: 10, windowMs: MINUTE }, byIp),
+    rateLimit('demo-access-ip', { limit: 60, windowMs: MINUTE }, byIp),
     async (req, res) => {
       const { code } = demoAccessRequestSchema.parse(req.body);
       const tenantId = await demoTenantId(db, tenantSlug);
