@@ -178,8 +178,8 @@ function AccessCard({ notice, onOpen }: { notice?: string | undefined; onOpen: (
           </Col>
           <Col xs={24} md={13}>
             <Image
-              src="/media/vista-doble.gif"
-              alt="Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio"
+              src="/media/demo.gif"
+              alt="Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio; después, un recorrido por el panel"
               preview={false}
               style={{ borderRadius: 8, width: '100%' }}
             />

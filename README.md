@@ -31,7 +31,7 @@ En <https://fasttrack.paoloperini.dev>, con el botón **«Ver la demo (solo lect
 
 **La demo es con invitación:** el bot y el catálogo piden un código de acceso. Pedímelo por [mail](mailto:paoloperini244@gmail.com?subject=Acceso%20a%20la%20demo%20de%20Fasttrack), [Instagram](https://www.instagram.com/pao_perini22/), [LinkedIn](https://www.linkedin.com/in/paolo-perini-41b251443/) o [GitHub](https://github.com/PaoloPerini244) y te paso uno.
 
-![Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio](.github/media/vista-doble.gif)
+![Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio; después, un recorrido por el panel](.github/media/demo.gif)
 
 En el plan gratis la API duerme fuera del horario de la demo (8 a 21, hora argentina): el primer mensaje puede tardar hasta un minuto. Con la API despierta, el bot contesta en menos de 5 segundos.
 
