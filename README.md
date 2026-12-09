@@ -88,16 +88,18 @@ Sin `GEMINI_API_KEY` la app arranca igual: el chat «Probá el bot» responde 50
 
 ## Scripts
 
-| Script                         | Qué hace                                                      |
-| ------------------------------ | ------------------------------------------------------------- |
-| `pnpm dev`                     | Levanta API, worker y panel en modo desarrollo                |
-| `pnpm db:migrate`              | Aplica las migraciones pendientes                             |
-| `pnpm db:seed`                 | Carga el negocio, el dueño y el usuario visitante de la demo  |
-| `pnpm verificar`               | Lint (con Prettier), typecheck y unitarios                    |
-| `pnpm test`                    | Tests unitarios                                               |
-| `pnpm test:integration`        | Tests de integración (necesitan una base; corren en el CI)    |
-| `pnpm e2e`                     | Tests de punta a punta con Playwright y axe (corren en el CI) |
-| `pnpm lint` / `pnpm typecheck` | ESLint, Prettier y tipos                                      |
+| Script                                    | Qué hace                                                                                                                                                            |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                | Levanta API, worker y panel en modo desarrollo                                                                                                                      |
+| `pnpm db:migrate`                         | Aplica las migraciones pendientes                                                                                                                                   |
+| `pnpm db:seed`                            | Carga el negocio, el dueño y el usuario visitante de la demo                                                                                                        |
+| `pnpm verificar`                          | Lint (con Prettier), typecheck y unitarios                                                                                                                          |
+| `pnpm test`                               | Tests unitarios                                                                                                                                                     |
+| `pnpm test:integration`                   | Tests de integración (necesitan una base; corren en el CI)                                                                                                          |
+| `pnpm e2e`                                | Tests de punta a punta con Playwright y axe (corren en el CI)                                                                                                       |
+| `pnpm lint` / `pnpm typecheck`            | ESLint, Prettier y tipos                                                                                                                                            |
+| `pnpm --filter @fasttrack/api bot:eval`   | Caja negra del bot: 31 conversaciones con tiempos por paso y controles de calidad (`--target remote` contra la demo publicada, `--compare` con la corrida anterior) |
+| `pnpm --filter @fasttrack/api demo:stock` | Stock inicial de la demo (lo corre el deploy en la base limpia; idempotente)                                                                                        |
 
 ## Licencia
 
