@@ -36,6 +36,7 @@ const server = createApp({
   publicUrl: config.PUBLIC_API_URL,
   ...(config.INTERNAL_SECRET ? { internalSecret: config.INTERNAL_SECRET } : {}),
   ...(demoChat ? { demoChat } : {}),
+  demoTenantSlug: config.DEMO_TENANT_SLUG,
   ...(config.DEMO_VIEWER_EMAIL ? { demoViewerEmail: config.DEMO_VIEWER_EMAIL } : {}),
   ...(config.RENDER_GIT_COMMIT ? { version: config.RENDER_GIT_COMMIT } : {}),
 }).listen(config.PORT, () => {

@@ -14,6 +14,9 @@ import type {
 
 const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 };
 
+/** Las líneas «[Hoy: …]» y «[Estado: …]» que agrega el sistema al mensaje del cliente. */
+const SYSTEM_LINES = /^(?:\[(?:Hoy|Estado):[^\]]*\]\n)+/;
+
 function message(content: (LlmTextBlock | LlmToolUseBlock)[], stop: LlmStopReason): LlmResponse {
   return { model: 'fake', content, stop_reason: stop, usage };
 }
@@ -44,7 +47,7 @@ export function createFakeLlm(): LlmClient {
                   'buscar_productos',
                   {
                     texto: asked
-                      .replace(/^\[Hoy:[^\]]*\]\n/, '')
+                      .replace(SYSTEM_LINES, '')
                       .replace(/[,.]?\s*(?:(?:la|lo|para)\s+)?retir\w*/gi, '')
                       .trim(),
                   },
@@ -64,7 +67,7 @@ export function createFakeLlm(): LlmClient {
       const said = params.messages.findLast(
         (m) => m.role === 'user' && typeof m.content === 'string',
       );
-      if (typeof said?.content === 'string' && /retir/i.test(said.content) && days[0]) {
+      if (typeof said?.content === 'string' && /retir/i.test(said.content.replace(SYSTEM_LINES, '')) && days[0]) {
         return Promise.resolve(
           toolUse([
             ['agregar_al_carrito', { producto_id: products[0].id, cantidad: 1 }],

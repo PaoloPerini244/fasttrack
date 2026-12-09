@@ -1,4 +1,9 @@
-import { DEMO_CHAT_PATH, HEALTH_PATH, type HealthResponse } from '@fasttrack/shared';
+import {
+  DEMO_CATALOG_PATH,
+  DEMO_CHAT_PATH,
+  HEALTH_PATH,
+  type HealthResponse,
+} from '@fasttrack/shared';
 import { timingSafeEqual } from 'node:crypto';
 import express, { type Express } from 'express';
 
@@ -9,6 +14,7 @@ import { authRoutes } from '../modules/auth/routes.js';
 import { branchRoutes } from '../modules/branches/routes.js';
 import { CATALOG_IMPORT_PATH, catalogRoutes } from '../modules/catalog/routes.js';
 import { countRoutes } from '../modules/counts/routes.js';
+import { demoCatalogRoutes } from '../modules/demo-chat/catalog.js';
 import { demoChatRoutes } from '../modules/demo-chat/routes.js';
 import type { DemoChatDeps } from '../modules/demo-chat/service.js';
 import { inventoryRoutes } from '../modules/inventory/routes.js';
@@ -38,6 +44,8 @@ export interface AppDeps {
   internalSecret?: string;
   /** Chat público «Probá el bot» (sin LLM, responde 503). */
   demoChat?: DemoChatDeps;
+  /** Negocio del catálogo público de la demo (sin él, responde 503). */
+  demoTenantSlug?: string;
   /** Mail del usuario de solo lectura de la demo pública. */
   demoViewerEmail?: string;
   /** Commit desplegado, para /health. */
@@ -61,6 +69,7 @@ export function createApp({
   internalSecret,
   demoViewerEmail,
   demoChat: demoChatDeps,
+  demoTenantSlug,
   version,
 }: AppDeps): Express {
   const app = express();
@@ -120,6 +129,7 @@ export function createApp({
     authRoutes(db, { secureCookies, ...(demoViewerEmail ? { demoViewerEmail } : {}) }),
   );
   app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));
+  app.use(DEMO_CATALOG_PATH, demoCatalogRoutes(db, demoTenantSlug));
   app.use('/v1/users', userRoutes(db));
   app.use('/v1', branchRoutes(db));
   app.use('/v1/catalog', catalogRoutes(db));

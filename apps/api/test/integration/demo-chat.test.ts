@@ -6,6 +6,7 @@ import { createDb } from '../../src/db/index.js';
 import { createMigrator } from '../../src/db/migrator.js';
 import { createDemoStore, type DemoStore } from '../../src/modules/bot/demo-store.js';
 import { createFakeLlm } from '../../src/modules/bot/fake-llm.js';
+import { demoCatalog } from '../../src/modules/demo-chat/catalog.js';
 import {
   demoChat,
   SESSION_CAP_REPLY,
@@ -115,5 +116,31 @@ describe('chat web de la demo', () => {
     const confirm = first.reply.buttons?.find((b) => b.id.startsWith('confirmar:'));
     const stranger = await demoChat(deps, { sessionId: randomUUID(), choice: confirm?.id });
     expect(stranger.reply.body).not.toMatch(/confirmado/);
+  });
+});
+
+describe('catálogo público de la demo', () => {
+  it('lista productos activos con precio, sin stock, y busca como el bot', async () => {
+    const all = await demoCatalog(db, `webchat-${run}`, { pageSize: 50 });
+    const names = all.items.map((i) => i.name);
+    expect(names).toContain('Yerba Playadito 1 kg');
+    // Sin stock también figura: el stock se consulta en el chat.
+    expect(names).toContain('Aceite de girasol Natura 1,5 l');
+    for (const item of all.items) {
+      expect(Object.keys(item).sort()).toEqual([
+        'brand',
+        'category',
+        'id',
+        'name',
+        'price',
+        'unit',
+      ]);
+    }
+    const found = await demoCatalog(db, `webchat-${run}`, { q: 'yerva playadito' });
+    expect(found.items[0]).toMatchObject({ name: 'Yerba Playadito 1 kg', price: 3500 });
+  });
+
+  it('un negocio que no existe responde 503', async () => {
+    await expect(demoCatalog(db, 'no-existe', {})).rejects.toMatchObject({ status: 503 });
   });
 });

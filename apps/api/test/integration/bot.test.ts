@@ -136,9 +136,8 @@ describe('conversación completa', () => {
 
     // Como máximo 2 vueltas con herramientas: la tercera llamada va sin herramientas.
     expect(llm.calls[2]?.tool_choice).toEqual({ type: 'none' });
-    // El prompt fijo lleva su punto de caché y no cambia entre llamadas.
+    // El prompt fijo no cambia entre llamadas (caché implícita de Gemini).
     expect(llm.calls[0]?.system).toEqual(llm.calls[3]?.system);
-    expect(JSON.stringify(llm.calls[0]?.system)).toContain('ephemeral');
 
     expect(summary.reply.kind).toBe('buttons');
     expect(summary.reply.body).toContain('Total: $8.500'); // 2 × 3500 + 1500
@@ -212,7 +211,9 @@ describe('reservas para retirar', () => {
       (p) => {
         // La fecha de hoy va en el mensaje, no en el sistema (caché).
         const last = p.messages.at(-1)?.content as string;
-        expect(last).toMatch(/^\[Hoy: .+\]\nhola, quiero 1 coca, guardenmela$/);
+        expect(last).toMatch(
+          /^\[Hoy: .+\]\n\[Estado: carrito vacío;.+\]\nhola, quiero 1 coca, guardenmela$/,
+        );
         return [tool('buscar_productos', { texto: 'coca' })];
       },
       (p) => {

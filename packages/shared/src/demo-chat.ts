@@ -50,3 +50,34 @@ export const demoChatResponseSchema = z.object({
 });
 export type DemoChatResponse = z.infer<typeof demoChatResponseSchema>;
 export type DemoChatReply = DemoChatResponse['reply'];
+
+// Catálogo público del chat: productos y precios, sin stock (el stock se consulta en el chat).
+
+export const DEMO_CATALOG_PATH = '/v1/demo/catalog';
+
+export const demoCatalogQuerySchema = z.object({
+  q: z.string().trim().max(80).optional(),
+  categoryId: z.uuid().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(50).default(24),
+});
+export type DemoCatalogQuery = z.input<typeof demoCatalogQuerySchema>;
+
+export const demoCatalogItemSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  brand: z.string().nullable(),
+  category: z.string().nullable(),
+  unit: z.string(),
+  price: z.number(),
+});
+export type DemoCatalogItem = z.infer<typeof demoCatalogItemSchema>;
+
+export const demoCatalogResponseSchema = z.object({
+  items: z.array(demoCatalogItemSchema),
+  total: z.number().int(),
+  page: z.number().int(),
+  pageSize: z.number().int(),
+  categories: z.array(z.object({ id: z.uuid(), name: z.string() })),
+});
+export type DemoCatalogResponse = z.infer<typeof demoCatalogResponseSchema>;
