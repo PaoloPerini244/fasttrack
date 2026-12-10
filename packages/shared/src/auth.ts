@@ -107,6 +107,15 @@ export const createUserSchema = z
   .refine(roleBranchRefine, roleBranchMessage);
 export type CreateUserInput = z.input<typeof createUserSchema>;
 
+/** Crear cuenta en la demo: exige un código de invitación para cuentas (`pnpm demo:invite --signup`). */
+export const signupSchema = z.object({
+  code: z.string().trim().min(1, { error: 'Escribí el código' }).max(64),
+  name: nameSchema,
+  email: emailSchema,
+  password: passwordSchema,
+});
+export type SignupInput = z.input<typeof signupSchema>;
+
 export const updateUserSchema = z
   .object({
     name: nameSchema.optional(),

@@ -1,4 +1,10 @@
-import { meSchema, type LoginInput, type Me, type Permission } from '@fasttrack/shared';
+import {
+  meSchema,
+  type LoginInput,
+  type Me,
+  type Permission,
+  type SignupInput,
+} from '@fasttrack/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from './client.js';
 
@@ -30,6 +36,18 @@ export function useLogin() {
   return useMutation({
     mutationFn: (input: LoginInput) =>
       apiRequest('/auth/login', { method: 'POST', body: input, schema: meSchema }),
+    onSuccess: (me) => {
+      queryClient.setQueryData(meKey, me);
+    },
+  });
+}
+
+/** Crear cuenta en la demo con un código de invitación para cuentas. */
+export function useSignup() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (input: SignupInput) =>
+      apiRequest('/auth/signup', { method: 'POST', body: input, schema: meSchema }),
     onSuccess: (me) => {
       queryClient.setQueryData(meKey, me);
     },

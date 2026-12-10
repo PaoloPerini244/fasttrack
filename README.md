@@ -29,7 +29,7 @@ En <https://fasttrack.paoloperini.dev>, con el botón **«Ver la demo (solo lect
 
 **Probá el bot** en <https://fasttrack.paoloperini.dev/probar>: una vista doble con el chat del cliente a la izquierda y el sistema del negocio a la derecha. Abrí **«Ver catálogo»** (productos y precios, sin stock), tocá **«Pedir»** o escribile al bot («quiero 2 Coca-Cola de 2,25 para Palermo»), confirmá con el botón y mirá cómo la reserva y el stock reservado aparecen al lado en tiempo real. Tiene topes por sesión, por IP y un gasto diario máximo en la IA.
 
-**La demo es con invitación:** el bot y el catálogo piden un código de acceso. Pedímelo por [mail](mailto:paoloperini244@gmail.com?subject=Acceso%20a%20la%20demo%20de%20Fasttrack), [Instagram](https://www.instagram.com/pao_perini22/), [LinkedIn](https://www.linkedin.com/in/paolo-perini-41b251443/) o [GitHub](https://github.com/PaoloPerini244) y te paso uno.
+**La demo es con invitación:** el bot, el catálogo y crear una cuenta piden un código de acceso. Pedímelo por [mail](mailto:paoloperini244@gmail.com?subject=Acceso%20a%20la%20demo%20de%20Fasttrack), [Instagram](https://www.instagram.com/pao_perini22/), [LinkedIn](https://www.linkedin.com/in/paolo-perini-41b251443/) o [GitHub](https://github.com/PaoloPerini244) y te paso uno.
 
 ![Vista doble: el cliente pide desde el catálogo y la reserva aparece en el sistema del negocio; después, un recorrido por el panel](.github/media/demo.gif)
 
@@ -92,19 +92,19 @@ Sin `GEMINI_API_KEY` la app arranca igual: el chat «Probá el bot» responde 50
 
 ## Scripts
 
-| Script                                     | Qué hace                                                                                                                                                                             |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pnpm dev`                                 | Levanta API, worker y panel en modo desarrollo                                                                                                                                       |
-| `pnpm db:migrate`                          | Aplica las migraciones pendientes                                                                                                                                                    |
-| `pnpm db:seed`                             | Carga el negocio, el dueño y el usuario visitante de la demo                                                                                                                         |
-| `pnpm verificar`                           | Lint (con Prettier), typecheck y unitarios                                                                                                                                           |
-| `pnpm test`                                | Tests unitarios                                                                                                                                                                      |
-| `pnpm test:integration`                    | Tests de integración (necesitan una base; corren en el CI)                                                                                                                           |
-| `pnpm e2e`                                 | Tests de punta a punta con Playwright y axe (corren en el CI)                                                                                                                        |
-| `pnpm lint` / `pnpm typecheck`             | ESLint, Prettier y tipos                                                                                                                                                             |
-| `pnpm --filter @fasttrack/api bot:eval`    | Caja negra del bot: 31 conversaciones con tiempos por paso y controles de calidad (`--target remote` contra la demo publicada, con `DEMO_CODE`, `--compare` con la corrida anterior) |
-| `pnpm --filter @fasttrack/api demo:stock`  | Stock inicial de la demo (lo corre el deploy en la base limpia; idempotente)                                                                                                         |
-| `pnpm --filter @fasttrack/api demo:invite` | Invitaciones a la demo: `--label "Empresa X" --days 7 --messages 60` crea un código (se muestra una sola vez), `--list` las lista y `--revoke <código o id>` la corta                |
+| Script                                     | Qué hace                                                                                                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                 | Levanta API, worker y panel en modo desarrollo                                                                                                                                                                                  |
+| `pnpm db:migrate`                          | Aplica las migraciones pendientes                                                                                                                                                                                               |
+| `pnpm db:seed`                             | Carga el negocio, el dueño y el usuario visitante de la demo                                                                                                                                                                    |
+| `pnpm verificar`                           | Lint (con Prettier), typecheck y unitarios                                                                                                                                                                                      |
+| `pnpm test`                                | Tests unitarios                                                                                                                                                                                                                 |
+| `pnpm test:integration`                    | Tests de integración (necesitan una base; corren en el CI)                                                                                                                                                                      |
+| `pnpm e2e`                                 | Tests de punta a punta con Playwright y axe (corren en el CI)                                                                                                                                                                   |
+| `pnpm lint` / `pnpm typecheck`             | ESLint, Prettier y tipos                                                                                                                                                                                                        |
+| `pnpm --filter @fasttrack/api bot:eval`    | Caja negra del bot: 31 conversaciones con tiempos por paso y controles de calidad (`--target remote` contra la demo publicada, con `DEMO_CODE`, `--compare` con la corrida anterior)                                            |
+| `pnpm --filter @fasttrack/api demo:stock`  | Stock inicial de la demo (lo corre el deploy en la base limpia; idempotente)                                                                                                                                                    |
+| `pnpm --filter @fasttrack/api demo:invite` | Invitaciones a la demo: `--label "Empresa X" --days 7 --messages 60` crea un código (se muestra una sola vez), `--signup --label "Empresa X"` uno para crear una cuenta, `--list` las lista y `--revoke <código o id>` la corta |
 
 ## Licencia
 

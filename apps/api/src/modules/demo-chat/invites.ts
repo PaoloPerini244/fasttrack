@@ -3,6 +3,7 @@ import { DEMO_CODE_HEADER, normalizeDemoCode, type DemoAccessResponse } from '@f
 import type { Request, RequestHandler } from 'express';
 import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
+import type { DemoInviteKind } from '../../db/types.js';
 import { AppError } from '../../http/errors.js';
 import { byIp, limitStoreOf } from '../../http/rate-limit.js';
 
@@ -34,19 +35,24 @@ type Invite = {
   revoked_at: Date | null;
 };
 
-function rejection(invite: Invite | undefined, now: Date): AppError | null {
+function exhausted(kind: DemoInviteKind): AppError {
+  return kind === 'signup'
+    ? new AppError(403, 'demo_code_exhausted', 'El código ya se usó para crear una cuenta')
+    : new AppError(403, 'demo_code_exhausted', 'El código ya usó todos sus mensajes');
+}
+
+function rejection(invite: Invite | undefined, now: Date, kind: DemoInviteKind): AppError | null {
   if (!invite) return new AppError(401, 'demo_code_invalid', 'El código no es válido');
   if (invite.revoked_at)
     return new AppError(403, 'demo_code_revoked', 'El código ya no está activo');
   if (invite.expires_at <= now) return new AppError(403, 'demo_code_expired', 'El código venció');
-  if (invite.used_messages >= invite.max_messages) {
-    return new AppError(403, 'demo_code_exhausted', 'El código ya usó todos sus mensajes');
-  }
+  if (invite.used_messages >= invite.max_messages) return exhausted(kind);
   return null;
 }
 
 /**
- * Comprueba el código (y, con `consume`, descuenta un mensaje). Los códigos inexistentes suman al
+ * Comprueba el código (y, con `consume`, descuenta un mensaje). `kind` separa los códigos del bot
+ * de los de crear cuenta: uno no sirve para lo otro. Los códigos inexistentes suman al
  * tope de intentos fallidos de la IP; pasado el tope, responde 429 sin mirar la base.
  */
 export async function checkDemoInvite(
@@ -55,6 +61,7 @@ export async function checkDemoInvite(
   tenantId: string,
   code: string | undefined,
   consume = false,
+  kind: DemoInviteKind = 'bot',
 ): Promise<DemoAccessResponse> {
   if (!code?.trim()) {
     throw new AppError(401, 'demo_code_required', 'La demo es con invitación: pedime un código');
@@ -72,6 +79,7 @@ export async function checkDemoInvite(
         .set({ used_messages: sql<number>`used_messages + 1` })
         .where('tenant_id', '=', tenantId)
         .where('code_hash', '=', codeHash)
+        .where('kind', '=', kind)
         .where('revoked_at', 'is', null)
         .where('expires_at', '>', now)
         .where('used_messages', '<', sql<number>`max_messages`)
@@ -85,15 +93,11 @@ export async function checkDemoInvite(
       .select(['id', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
       .where('tenant_id', '=', tenantId)
       .where('code_hash', '=', codeHash)
+      .where('kind', '=', kind)
       .executeTakeFirst());
   // Si el update descontó el mensaje, la invitación servía (aunque ahora quede en cero). Si no
   // devolvió nada, no sirve aunque la lectura de después la vea bien (otra pestaña gastó el último).
-  const error = invite
-    ? null
-    : (rejection(found, now) ??
-      (consume
-        ? new AppError(403, 'demo_code_exhausted', 'El código ya usó todos sus mensajes')
-        : null));
+  const error = invite ? null : (rejection(found, now, kind) ?? (consume ? exhausted(kind) : null));
   if (error) {
     if (!found) await store.hit(failKey, FAILS.windowMs);
     throw error;

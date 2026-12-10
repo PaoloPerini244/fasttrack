@@ -2,6 +2,7 @@
 // solo su hash.
 //
 //   pnpm demo:invite --label "Empresa X" [--days 7] [--messages 60]
+//   pnpm demo:invite --signup --label "Empresa X" [--days 7]   (código para crear una cuenta, un solo uso)
 //   pnpm demo:invite --list
 //   pnpm demo:invite --revoke FT-XXXX-XXXX-XXXX   (o el id que muestra --list)
 //
@@ -25,6 +26,7 @@ const { values: args } = parseArgs({
     days: { type: 'string', default: '7' },
     messages: { type: 'string', default: '60' },
     list: { type: 'boolean', default: false },
+    signup: { type: 'boolean', default: false },
     revoke: { type: 'string' },
     local: { type: 'boolean', default: false },
   },
@@ -64,7 +66,7 @@ try {
   if (args.list) {
     const rows = await app
       .selectFrom('demo_invites')
-      .select(['id', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
+      .select(['id', 'kind', 'label', 'expires_at', 'max_messages', 'used_messages', 'revoked_at'])
       .where('tenant_id', '=', await tenantId(app))
       .orderBy('created_at', 'desc')
       .execute();
@@ -72,6 +74,7 @@ try {
     console.table(
       rows.map((r) => ({
         id: r.id,
+        tipo: r.kind === 'signup' ? 'cuenta' : 'bot',
         para: r.label,
         vence: r.expires_at.toISOString().slice(0, 16).replace('T', ' '),
         mensajes: `${r.used_messages}/${r.max_messages}`,
@@ -95,7 +98,10 @@ try {
   } else {
     const label = z.string().trim().min(1).max(120).parse(args.label);
     const days = z.coerce.number().int().min(1).max(90).parse(args.days);
-    const messages = z.coerce.number().int().min(1).max(1000).parse(args.messages);
+    // El código de cuenta sirve una sola vez: crea una cuenta.
+    const messages = args.signup
+      ? 1
+      : z.coerce.number().int().min(1).max(1000).parse(args.messages);
     const code = generateDemoCode();
     const id = randomUUID();
     const expiresAt = new Date(Date.now() + days * 24 * 60 * 60_000);
@@ -106,14 +112,18 @@ try {
           id,
           tenant_id: await tenantId(db),
           code_hash: hashDemoCode(code),
+          kind: args.signup ? 'signup' : 'bot',
           label,
           expires_at: expiresAt,
           max_messages: messages,
         })
         .execute();
     }
+    const vence = expiresAt.toLocaleDateString('es-AR');
     console.log(
-      `Invitación para ${label}: vence el ${expiresAt.toLocaleDateString('es-AR')}, ${messages} mensajes por día.`,
+      args.signup
+        ? `Código para crear una cuenta, para ${label}: vence el ${vence}, una cuenta por día (la demo se reinicia cada día).`
+        : `Invitación para ${label}: vence el ${vence}, ${messages} mensajes por día.`,
     );
     console.log(`\n  Código: ${code}\n\nGuardalo ahora: no se vuelve a mostrar.`);
   }

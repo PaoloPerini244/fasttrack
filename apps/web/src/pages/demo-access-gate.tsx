@@ -21,7 +21,7 @@ import { AppShell } from '../components/app-shell.js';
 // Demo con permiso: el bot, el catálogo y la vista del negocio se usan con un código que da el
 // autor. Sin código (o con uno vencido), la tarjeta «Pedime acceso» con sus contactos.
 
-const CONTACTS = [
+export const CONTACTS = [
   {
     label: 'Mail',
     href: 'mailto:paoloperini244@gmail.com?subject=Acceso%20a%20la%20demo%20de%20Fasttrack',

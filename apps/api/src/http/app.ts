@@ -129,7 +129,11 @@ export function createApp({
 
   app.use(
     '/v1/auth',
-    authRoutes(db, { secureCookies, ...(demoViewerEmail ? { demoViewerEmail } : {}) }),
+    authRoutes(db, {
+      secureCookies,
+      ...(demoViewerEmail ? { demoViewerEmail } : {}),
+      ...(demoTenantSlug ? { demoTenantSlug } : {}),
+    }),
   );
   app.use(DEMO_ACCESS_PATH, demoAccessRoutes(db, demoTenantSlug));
   app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));

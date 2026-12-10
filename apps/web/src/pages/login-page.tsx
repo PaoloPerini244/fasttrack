@@ -1,4 +1,4 @@
-import { RobotOutlined } from '@ant-design/icons';
+import { RobotOutlined, UserAddOutlined } from '@ant-design/icons';
 import type { LoginInput } from '@fasttrack/shared';
 import { Alert, Button, Divider, Form, Input, Typography } from 'antd';
 import { Navigate, useNavigate } from 'react-router';
@@ -47,8 +47,20 @@ export function LoginPage() {
             style={{ marginTop: 12 }}
             onClick={() => void navigate('/probar')}
           >
-            Probá el bot (sin login)
+            Probá el bot (con invitación)
           </Button>
+          <Button
+            size="large"
+            block
+            icon={<UserAddOutlined />}
+            style={{ marginTop: 12 }}
+            onClick={() => void navigate('/crear-cuenta')}
+          >
+            Crear cuenta (con invitación)
+          </Button>
+          <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
+            Para hablar con el bot o crear una cuenta, pedime un código de acceso.
+          </Typography.Paragraph>
           <Divider plain>o con tu cuenta</Divider>
         </>
       )}

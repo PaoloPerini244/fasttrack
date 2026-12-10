@@ -623,10 +623,13 @@ export interface OrderEventsTable {
   created_at: CreatedAt;
 }
 
+export type DemoInviteKind = 'bot' | 'signup';
+
 export interface DemoInvitesTable {
   id: Generated<string>;
   tenant_id: string;
   code_hash: string;
+  kind: Generated<DemoInviteKind>;
   label: string;
   expires_at: Date;
   max_messages: number;

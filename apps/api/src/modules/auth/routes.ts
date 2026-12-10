@@ -1,11 +1,12 @@
-import { loginSchema, type Me } from '@fasttrack/shared';
+import { loginSchema, signupSchema, type Me } from '@fasttrack/shared';
 import { Router, type Response } from 'express';
 import type { Db } from '../../db/index.js';
 import { AppError } from '../../http/errors.js';
 import { byBodyEmailAndIp, byIp, limitStoreOf, rateLimit } from '../../http/rate-limit.js';
 import { audit } from '../audit.js';
+import { checkDemoInvite, demoTenantId } from '../demo-chat/invites.js';
 import { authOf, clientIp, requireAuth } from './middleware.js';
-import { dummyHash, verifyPassword } from './passwords.js';
+import { dummyHash, hashPassword, verifyPassword } from './passwords.js';
 import {
   createSession,
   deleteSession,
@@ -33,7 +34,11 @@ export function toMe(auth: Auth): Me {
 
 export function authRoutes(
   db: Db,
-  { secureCookies, demoViewerEmail }: { secureCookies: boolean; demoViewerEmail?: string },
+  {
+    secureCookies,
+    demoViewerEmail,
+    demoTenantSlug,
+  }: { secureCookies: boolean; demoViewerEmail?: string; demoTenantSlug?: string },
 ): Router {
   const router = Router();
   const cookieOptions = {
@@ -129,6 +134,62 @@ export function authRoutes(
         const auth = await loadAuth(db, token);
         if (!auth) throw new AppError(404, 'not_found', 'La demo no está disponible');
         res.json(toMe(auth));
+      },
+    );
+  }
+
+  // Crear cuenta en la demo: con un código de invitación para cuentas (de un solo uso), entra al
+  // negocio de la demo como encargado (`manager`). Sin DEMO_TENANT_SLUG la ruta no existe. La
+  // cuenta vive en la base de la demo y se borra con su reinicio diario.
+  if (demoTenantSlug) {
+    router.post(
+      '/signup',
+      rateLimit('signup-ip', { limit: 10, windowMs: WINDOW_MS }, byIp),
+      async (req, res) => {
+        const input = signupSchema.parse(req.body);
+        const tenantId = await demoTenantId(db, demoTenantSlug);
+        const exists = await db
+          .selectFrom('users')
+          .select('id')
+          .where('email', '=', input.email)
+          .executeTakeFirst();
+        if (exists) throw new AppError(409, 'conflict', 'Ya existe una cuenta con ese mail');
+        const passwordHash = await hashPassword(input.password);
+
+        const userId = await db.transaction().execute(async (trx) => {
+          // Gasta el código dentro de la transacción: si algo falla después, vuelve a servir.
+          await checkDemoInvite(trx, req, tenantId, input.code, true, 'signup');
+          const user = await trx
+            .insertInto('users')
+            .values({ email: input.email, name: input.name, password_hash: passwordHash })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await trx
+            .insertInto('memberships')
+            .values({ tenant_id: tenantId, user_id: user.id, role: 'manager' })
+            .execute();
+          await audit(trx, {
+            tenantId,
+            actorUserId: user.id,
+            action: 'auth.signup',
+            entity: 'user',
+            entityId: user.id,
+            data: { email: input.email },
+            ip: clientIp(req),
+          });
+          return user.id;
+        });
+
+        const { token } = await createSession(db, {
+          userId,
+          tenantId,
+          ip: clientIp(req),
+          userAgent: req.get('user-agent') ?? null,
+        });
+        res.cookie(SESSION_COOKIE, token, { ...cookieOptions, maxAge: SESSION_TTL_MS });
+        const auth = await loadAuth(db, token);
+        if (!auth) throw new AppError(500, 'internal', 'No se pudo abrir la sesión');
+        res.status(201).json(toMe(auth));
       },
     );
   }
