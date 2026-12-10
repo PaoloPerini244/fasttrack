@@ -10,3 +10,4 @@ test-results/
 .dev.vars*
 .wrangler/
 apps/api/eval-results/
+.neon
