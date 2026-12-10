@@ -14,7 +14,7 @@ services:
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
-        value: '24'
+        value: '24.24.0'
       - key: NODE_ENV
         value: production
       - key: LOG_LEVEL
