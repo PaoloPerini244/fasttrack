@@ -91,7 +91,7 @@ describe('POST /v1/auth/signup', () => {
 
   it('sin código no crea la cuenta', async () => {
     const res = await request(app).post('/v1/auth/signup').send(body('', 'e'));
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(422);
     const user = await db
       .selectFrom('users')
       .select('id')
