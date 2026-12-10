@@ -9,8 +9,8 @@ services:
     region: virginia
     branch: main
     autoDeployTrigger: 'off'
-    buildCommand: corepack enable && pnpm install --frozen-lockfile --filter @fasttrack/api...
-    startCommand: pnpm --filter @fasttrack/api start
+    buildCommand: corepack pnpm install --frozen-lockfile --filter @fasttrack/api...
+    startCommand: corepack pnpm --filter @fasttrack/api start
     healthCheckPath: /health
     envVars:
       - key: NODE_VERSION
