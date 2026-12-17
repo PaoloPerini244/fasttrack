@@ -534,6 +534,35 @@ export function catalogRoutes(db: Db): Router {
     res.status(204).end();
   });
 
+  // Proveedor principal: uno por producto; marcar uno desmarca el anterior.
+  router.put('/products/:id/suppliers/:supplierId/preferred', manage, async (req, res) => {
+    const auth = authOf(res);
+    const productId = await assertProduct(auth, req.params.id);
+    const supplierId = idParam(req.params.supplierId, 'el proveedor');
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable('supplier_products')
+        .set({ is_preferred: false })
+        .where('tenant_id', '=', auth.tenantId)
+        .where('product_id', '=', productId)
+        .where('is_preferred', '=', true)
+        .where('supplier_id', '<>', supplierId)
+        .execute();
+      const linked = await trx
+        .updateTable('supplier_products')
+        .set({ is_preferred: true })
+        .where('tenant_id', '=', auth.tenantId)
+        .where('product_id', '=', productId)
+        .where('supplier_id', '=', supplierId)
+        .executeTakeFirst();
+      // Dentro de la transacción: si no estaba asociado, no se desmarca el anterior.
+      if (linked.numUpdatedRows === 0n)
+        throw new AppError(404, 'not_found', 'Ese proveedor no está asociado al producto');
+    });
+    await log(req, auth, 'product.supplier_preferred', productId, { supplierId });
+    res.status(204).end();
+  });
+
   router.delete('/products/:id/suppliers/:supplierId', manage, async (req, res) => {
     const auth = authOf(res);
     const productId = await assertProduct(auth, req.params.id);

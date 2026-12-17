@@ -38,7 +38,12 @@ function toParams(query: object): string {
 /** Tras cualquier operación de stock se refrescan saldos, kardex y transferencias. */
 function useInvalidateStock() {
   const queryClient = useQueryClient();
-  return () => queryClient.invalidateQueries({ queryKey: stockKey });
+  // El catálogo muestra el disponible: un movimiento también lo cambia.
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: stockKey }),
+      queryClient.invalidateQueries({ queryKey: ['catalog'] }),
+    ]);
 }
 
 export const useStockLocations = () =>

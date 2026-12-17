@@ -219,8 +219,54 @@ export const productSchema = z.object({
 });
 export type Product = z.infer<typeof productSchema>;
 
+/** Estado del stock: agotado, para reponer (bajo el mínimo o en el punto de pedido) o bien. */
+export const STOCK_STATUSES = ['out', 'low', 'ok'] as const;
+export type StockStatus = (typeof STOCK_STATUSES)[number];
+
+/** Disponible = físico − reservado en ubicaciones vendibles, sin lotes vencidos; nunca negativo. */
+export function stockStatus(
+  available: number,
+  settings: { minStock: number | null; reorderPoint: number | null },
+): StockStatus {
+  if (available <= 0) return 'out';
+  const { minStock, reorderPoint } = settings;
+  if (
+    (minStock !== null && available < minStock) ||
+    (reorderPoint !== null && available <= reorderPoint)
+  )
+    return 'low';
+  return 'ok';
+}
+
+export const branchStockSchema = z.object({
+  branchId: z.uuid(),
+  branchName: z.string(),
+  available: z.number(),
+  minStock: z.number().nullable(),
+  reorderPoint: z.number().nullable(),
+  maxStock: z.number().nullable(),
+  status: z.enum(STOCK_STATUSES),
+});
+export type BranchStock = z.infer<typeof branchStockSchema>;
+
+/** Producto del catálogo con su disponible: total y por sucursal. */
+export const catalogProductSchema = productSchema.extend({
+  available: z.number(),
+  stockStatus: z.enum(STOCK_STATUSES),
+  stock: z.array(branchStockSchema),
+});
+export type CatalogProduct = z.infer<typeof catalogProductSchema>;
+
+/** Agotado en todas las sucursales, o en alguna bajo el mínimo / en el punto de pedido. */
+export function productStockStatus(stock: BranchStock[]): StockStatus {
+  if (stock.every((b) => b.status === 'out')) return 'out';
+  return stock.some((b) => b.status !== 'ok') ? 'low' : 'ok';
+}
+
 export const productQuerySchema = z.object({
   q: z.string().trim().max(100).optional(),
+  /** `out`: sin stock; `low`: bajo el mínimo o en el punto de pedido en alguna sucursal. */
+  stock: z.enum(['out', 'low']).optional(),
   categoryId: z.uuid().optional(),
   brandId: z.uuid().optional(),
   active: z.enum(['true', 'false']).optional(),
@@ -230,7 +276,7 @@ export const productQuerySchema = z.object({
 export type ProductFilters = z.output<typeof productQuerySchema>;
 export type ProductQuery = Partial<ProductFilters>;
 export const productPageSchema = z.object({
-  items: z.array(productSchema),
+  items: z.array(catalogProductSchema),
   total: z.number(),
   /** Cómo se encontró: por código exacto, por nombre (tolera errores de tipeo) o sin búsqueda. */
   matchedBy: z.enum(['code', 'name', 'none']),
@@ -282,6 +328,8 @@ export const supplierProductSchema = z.object({
   supplierCode: z.string().nullable(),
   lastCost: z.number().nullable(),
   purchaseFactor: z.number(),
+  /** Proveedor principal: al que se le pide la reposición (uno por producto). */
+  isPreferred: z.boolean(),
 });
 export type SupplierProduct = z.infer<typeof supplierProductSchema>;
 
@@ -290,6 +338,7 @@ export const productDetailSchema = productSchema.extend({
   synonyms: z.array(productSynonymSchema),
   prices: z.array(priceSchema),
   suppliers: z.array(supplierProductSchema),
+  stock: z.array(branchStockSchema),
 });
 export type ProductDetail = z.infer<typeof productDetailSchema>;
 

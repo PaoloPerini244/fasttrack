@@ -124,9 +124,6 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
       render: (v: string, b) => (
         <Flex gap={4} justify="end" wrap>
           {b.needsReview && <Tag color="error">Negativo</Tag>}
-          {b.minStock !== null && Number(v) < Number(b.minStock) && !b.needsReview && (
-            <Tag color="warning">Bajo mínimo</Tag>
-          )}
           {formatQty(v)}
         </Flex>
       ),
@@ -148,7 +145,20 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
           formatQty(v)
         ),
     },
-    { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
+    {
+      title: 'Disponible',
+      dataIndex: 'available',
+      align: 'right',
+      // Como el bot y el catálogo: lo que se puede vender (físico − reservado) contra el mínimo.
+      render: (v: string, b) => (
+        <Flex gap={4} justify="end" wrap>
+          {b.minStock !== null && Number(v) < Number(b.minStock) && !b.needsReview && (
+            <Tag color="warning">Bajo mínimo</Tag>
+          )}
+          {formatQty(v)}
+        </Flex>
+      ),
+    },
     { title: 'Costo prom.', dataIndex: 'avgCost', align: 'right', render: formatMoney },
     { title: 'Valor', dataIndex: 'value', align: 'right', render: formatMoney },
     {

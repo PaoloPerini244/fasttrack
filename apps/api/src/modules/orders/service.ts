@@ -14,6 +14,7 @@ import { sql } from 'kysely';
 import type { Db } from '../../db/index.js';
 import type { OrderStatus } from '../../db/types.js';
 import { searchProducts } from '../catalog/queries.js';
+import { SELLABLE_KINDS } from '../inventory/available.js';
 import type { Trx } from '../inventory/service.js';
 
 // Pedidos del bot (📦 Reglas de negocio de stock › 7. Reservas). Todo se hace con el cliente que
@@ -48,8 +49,6 @@ export class OrderError extends Error {
   }
 }
 
-/** Ubicaciones de las que se vende y entrega (no recepción ni cuarentena). */
-const SELLABLE_KINDS = ['storage', 'sales_floor'] as const;
 const money = (n: number) => Math.round(n * 100) / 100;
 
 export async function defaultBranchId(db: Db | Trx, tenantId: string): Promise<string> {

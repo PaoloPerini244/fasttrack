@@ -1,7 +1,8 @@
-import { DeleteOutlined, PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { DeleteOutlined, PlusOutlined, StarOutlined, UploadOutlined } from '@ant-design/icons';
 import {
   PRODUCT_UNIT_LABELS,
   PRODUCT_UNITS,
+  type CatalogProduct,
   type Product,
   type ProductDetail,
   type ProductInput,
@@ -42,6 +43,7 @@ import {
   useSuppliers,
 } from '../api/catalog.js';
 import { ApiError, errorMessage, showFieldErrors } from '../api/client.js';
+import { availableCell, BranchStockTable } from './catalog-stock.js';
 
 const money = new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS' });
 export const formatMoney = (n: number | null) => (n === null ? '—' : money.format(n));
@@ -110,6 +112,19 @@ export function ProductsTab() {
             update({ active });
           }}
         />
+        <Select
+          aria-label="Stock"
+          placeholder="Stock"
+          allowClear
+          style={{ minWidth: 150 }}
+          options={[
+            { value: 'out', label: 'Sin stock' },
+            { value: 'low', label: 'Bajo mínimo' },
+          ]}
+          onChange={(stock?: 'out' | 'low') => {
+            update({ stock });
+          }}
+        />
         {canManage && (
           <Flex gap="small" style={{ marginInlineStart: 'auto' }}>
             <Button
@@ -136,7 +151,7 @@ export function ProductsTab() {
         <Typography.Text type="secondary">Encontrado por código exacto</Typography.Text>
       )}
       {products.isError && <Alert type="error" showIcon title={errorMessage(products.error)} />}
-      <Table<Product>
+      <Table<CatalogProduct>
         rowKey="id"
         loading={products.isFetching}
         dataSource={products.data?.items}
@@ -185,6 +200,12 @@ export function ProductsTab() {
             dataIndex: 'price',
             align: 'end',
             render: (n: number | null) => formatMoney(n),
+          },
+          {
+            title: 'Disponible',
+            dataIndex: 'available',
+            align: 'end',
+            render: (n: number, p) => availableCell(n, p.stockStatus),
           },
           {
             title: 'Códigos',
@@ -380,6 +401,7 @@ function ProductForm({
 function ProductExtras({ product, canManage }: { product: ProductDetail; canManage: boolean }) {
   const changes = useProductChanges(product.id);
   const canPrice = useCan('prices.manage');
+  const canAdjust = useCan('stock.adjust');
   const priceLists = usePriceLists();
   const suppliers = useSuppliers();
   const { message } = App.useApp();
@@ -552,7 +574,18 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
         dataSource={product.suppliers}
         locale={{ emptyText: 'Sin proveedores' }}
         columns={[
-          { title: 'Proveedor', dataIndex: 'supplierName' },
+          {
+            title: 'Proveedor',
+            dataIndex: 'supplierName',
+            render: (name: string, s: ProductDetail['suppliers'][number]) => (
+              <Flex gap="small" wrap align="center">
+                {name}
+                {(s.isPreferred || product.suppliers.length === 1) && (
+                  <Tag color="processing">Principal</Tag>
+                )}
+              </Flex>
+            ),
+          },
           { title: 'Código', dataIndex: 'supplierCode', render: (c: string | null) => c ?? '—' },
           { title: 'Último costo', dataIndex: 'lastCost', align: 'end', render: formatMoney },
           { title: 'Unidades por bulto', dataIndex: 'purchaseFactor' },
@@ -561,21 +594,38 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
                 {
                   title: 'Acciones',
                   key: 'acciones',
-                  render: (_: unknown, s: { supplierId: string; supplierName: string }) => (
-                    <Button
-                      size="small"
-                      danger
-                      icon={<DeleteOutlined />}
-                      aria-label={`Quitar ${s.supplierName}`}
-                      onClick={() =>
-                        void run(
-                          changes.removeSupplier.mutateAsync(s.supplierId),
-                          'Proveedor quitado',
-                        )
-                      }
-                    >
-                      Quitar
-                    </Button>
+                  render: (_: unknown, s: ProductDetail['suppliers'][number]) => (
+                    <Flex gap="small" wrap>
+                      {!s.isPreferred && product.suppliers.length > 1 && (
+                        <Button
+                          size="small"
+                          icon={<StarOutlined />}
+                          aria-label={`Marcar ${s.supplierName} como principal`}
+                          onClick={() =>
+                            void run(
+                              changes.setPreferredSupplier.mutateAsync(s.supplierId),
+                              'Proveedor principal guardado',
+                            )
+                          }
+                        >
+                          Principal
+                        </Button>
+                      )}
+                      <Button
+                        size="small"
+                        danger
+                        icon={<DeleteOutlined />}
+                        aria-label={`Quitar ${s.supplierName}`}
+                        onClick={() =>
+                          void run(
+                            changes.removeSupplier.mutateAsync(s.supplierId),
+                            'Proveedor quitado',
+                          )
+                        }
+                      >
+                        Quitar
+                      </Button>
+                    </Flex>
                   ),
                 },
               ]
@@ -588,6 +638,18 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
           onSubmit={(v) => run(changes.setSupplier.mutateAsync(v), 'Proveedor guardado')}
         />
       )}
+
+      <Divider titlePlacement="start">Stock y reposición</Divider>
+      <BranchStockTable
+        stock={product.stock}
+        canEdit={canAdjust}
+        onSave={(branchId, limits) =>
+          run(
+            changes.saveBranchSettings.mutateAsync({ branchId, ...limits }),
+            'Mínimo, punto de pedido y máximo guardados',
+          )
+        }
+      />
     </>
   );
 }

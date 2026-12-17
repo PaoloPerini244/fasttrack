@@ -401,3 +401,59 @@ describe('kardex y permisos', () => {
     ).rejects.toThrow(/solo agregar/);
   });
 });
+
+// Hito R2 · el catálogo muestra el disponible y «Sin stock» solo, a partir del stock real.
+describe('catálogo con stock', () => {
+  const catalogItem = async (productId: string, query: object = {}) => {
+    const res = await duenio
+      .get('/v1/catalog/products')
+      .query({ pageSize: 100, ...query })
+      .expect(200);
+    return res.body.items.find((i: { id: string }) => i.id === productId);
+  };
+
+  it('un producto sin movimientos figura «Sin stock» sin cargar nada', async () => {
+    const id = await product('CAT-VACIO');
+    const item = await catalogItem(id);
+    expect(item).toMatchObject({ available: 0, stockStatus: 'out' });
+    expect(item.stock.map((b: { status: string }) => b.status)).toEqual(['out', 'out']);
+    expect(await catalogItem(id, { stock: 'out' })).toBeDefined();
+  });
+
+  it('el disponible resta lo reservado y va por sucursal', async () => {
+    const id = await product('CAT-RES');
+    await receipt(id, 10, 100);
+    await owner
+      .updateTable('stock_balances')
+      .set({ reserved: '3' })
+      .where('tenant_id', '=', tenantId)
+      .where('product_id', '=', id)
+      .execute();
+    const item = await catalogItem(id);
+    expect(item).toMatchObject({ available: 7, stockStatus: 'low' });
+    const a = item.stock.find((b: { branchId: string }) => b.branchId === branchA);
+    expect(a).toMatchObject({ available: 7, status: 'ok' });
+    expect(await catalogItem(id, { stock: 'out' })).toBeUndefined();
+  });
+
+  it('con el mínimo cargado desde el panel pasa a «Bajo mínimo» y sale en el filtro', async () => {
+    const id = await product('CAT-MIN');
+    await receipt(id, 4, 100);
+    expect(await catalogItem(id, { stock: 'low' })).toBeUndefined();
+    await duenio
+      .put(`/v1/stock/products/${id}/settings/${branchA}`)
+      .send({ minStock: 5, reorderPoint: 6, maxStock: 20 })
+      .expect(200);
+    const item = await catalogItem(id, { stock: 'low' });
+    const a = item.stock.find((b: { branchId: string }) => b.branchId === branchA);
+    expect(a).toMatchObject({
+      available: 4,
+      minStock: 5,
+      reorderPoint: 6,
+      maxStock: 20,
+      status: 'low',
+    });
+    const detail = await duenio.get(`/v1/catalog/products/${id}`).expect(200);
+    expect(detail.body.stock).toEqual(item.stock);
+  });
+});

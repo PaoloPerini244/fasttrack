@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  productStockStatus,
+  stockStatus,
   classifyBarcode,
   gs1CheckDigit,
   parseCsv,
@@ -112,5 +114,33 @@ describe('CSV', () => {
       { line: 4, message: expect.stringMatching(/^SKU:/) as string },
     ]);
     expect(parseImportCsv('nombre\nx').issues[0]?.message).toBe('Faltan las columnas: sku');
+  });
+});
+
+describe('estado del stock', () => {
+  const none = { minStock: null, reorderPoint: null };
+  it('sin disponible es «Sin stock», aunque no tenga mínimo cargado', () => {
+    expect(stockStatus(0, none)).toBe('out');
+  });
+  it('bajo el mínimo o en el punto de pedido es «Bajo mínimo»', () => {
+    expect(stockStatus(4, { minStock: 5, reorderPoint: null })).toBe('low');
+    expect(stockStatus(8, { minStock: 5, reorderPoint: 8 })).toBe('low');
+    expect(stockStatus(9, { minStock: 5, reorderPoint: 8 })).toBe('ok');
+    expect(stockStatus(3, none)).toBe('ok');
+  });
+  it('el producto está sin stock solo si lo está en todas las sucursales', () => {
+    const branch = (status: 'out' | 'low' | 'ok') => ({
+      branchId: '00000000-0000-4000-8000-000000000000',
+      branchName: 'Centro',
+      available: 0,
+      minStock: null,
+      reorderPoint: null,
+      maxStock: null,
+      status,
+    });
+    expect(productStockStatus([])).toBe('out');
+    expect(productStockStatus([branch('out'), branch('out')])).toBe('out');
+    expect(productStockStatus([branch('out'), branch('ok')])).toBe('low');
+    expect(productStockStatus([branch('ok'), branch('ok')])).toBe('ok');
   });
 });

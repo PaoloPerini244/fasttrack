@@ -18,6 +18,7 @@ import {
   type ProductInput,
   type ProductQuery,
   type SupplierInput,
+  type ProductBranchSettingsInput,
   type SupplierProductInput,
 } from '@fasttrack/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -149,6 +150,19 @@ export function useProductChanges(productId: string) {
     setSupplier: useMutation({
       mutationFn: ({ supplierId, ...input }: { supplierId: string } & SupplierProductInput) =>
         apiRequest(`${base}/suppliers/${supplierId}`, { method: 'PUT', body: input }),
+      ...opts,
+    }),
+    setPreferredSupplier: useMutation({
+      mutationFn: (supplierId: string) =>
+        apiRequest(`${base}/suppliers/${supplierId}/preferred`, { method: 'PUT' }),
+      ...opts,
+    }),
+    saveBranchSettings: useMutation({
+      mutationFn: ({ branchId, ...input }: { branchId: string } & ProductBranchSettingsInput) =>
+        apiRequest(`/stock/products/${productId}/settings/${branchId}`, {
+          method: 'PUT',
+          body: input,
+        }),
       ...opts,
     }),
     removeSupplier: useMutation({

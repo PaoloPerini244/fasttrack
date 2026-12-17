@@ -181,6 +181,7 @@ export interface SupplierProductsTable {
   supplier_code: string | null;
   last_cost: ColumnType<string | null, number | string | null, number | string | null>;
   purchase_factor: NumericDefault;
+  is_preferred: Generated<boolean>;
   updated_at: UpdatedAt;
 }
 

@@ -138,6 +138,39 @@ describe('catálogo', () => {
     expect(detail.body.prices[1].validTo).not.toBeNull();
   });
 
+  it('el proveedor principal es uno solo por producto', async () => {
+    const page = await search('fernet');
+    const productId = page.body.items[0].id as string;
+    const supplier = async (name: string) =>
+      (
+        await duenio
+          .post('/v1/catalog/suppliers')
+          .send({ name: `${name} ${run}` })
+          .expect(201)
+      ).body.id as string;
+    const [uno, otro, suelto] = [
+      await supplier('Uno'),
+      await supplier('Otro'),
+      await supplier('Suelto'),
+    ];
+    for (const id of [uno, otro])
+      await duenio.put(`/v1/catalog/products/${productId}/suppliers/${id}`).send({}).expect(204);
+    const preferred = async (): Promise<string[]> => {
+      const res = await duenio.get(`/v1/catalog/products/${productId}`).expect(200);
+      const suppliers = res.body.suppliers as { supplierId: string; isPreferred: boolean }[];
+      return suppliers.filter((s) => s.isPreferred).map((s) => s.supplierId);
+    };
+
+    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`).expect(204);
+    expect(await preferred()).toEqual([uno]);
+    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${otro}/preferred`).expect(204);
+    expect(await preferred()).toEqual([otro]);
+    // Uno que no está asociado da 404 y no le saca la marca al principal.
+    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${suelto}/preferred`).expect(404);
+    expect(await preferred()).toEqual([otro]);
+    await lector.put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`).expect(403);
+  });
+
   it('solo lectura puede buscar pero no importar ni editar', async () => {
     await lector.get('/v1/catalog/products').query({ q: 'fernet' }).expect(200);
     await lector.post('/v1/catalog/import').send({ csv }).expect(403);

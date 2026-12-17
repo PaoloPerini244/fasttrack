@@ -3,6 +3,9 @@ import {
   normalizeScan,
   parseGs1,
   parseScaleBarcode,
+  productStockStatus,
+  stockStatus,
+  type CatalogProduct,
   type Lookup,
   type Product,
   type ProductDetail,
@@ -12,6 +15,7 @@ import {
 import { sql, type Kysely } from 'kysely';
 import type { Db } from '../../db/index.js';
 import type { Database } from '../../db/types.js';
+import { branchStockSql, stockFilterSql, type BranchStockRow } from '../inventory/available.js';
 
 /** Umbral de pg_trgm para la búsqueda por nombre: bajo, para tolerar dos o tres letras mal. */
 const WORD_SIMILARITY_THRESHOLD = '0.3';
@@ -52,6 +56,17 @@ export function selectProducts(db: Kysely<Database>, tenantId: string) {
     ]);
 }
 
+/** Le pone el estado a cada sucursal y al producto (Sin stock, Bajo mínimo o bien). */
+export function withStock<T>(product: T, rows: BranchStockRow[]) {
+  const stock = rows.map((r) => ({ ...r, status: stockStatus(r.available, r) }));
+  return {
+    ...product,
+    available: stock.reduce((sum, b) => sum + b.available, 0),
+    stockStatus: productStockStatus(stock),
+    stock,
+  };
+}
+
 /** Un texto sin espacios que puede ser un código (SKU, código de barras, PLU o etiqueta de balanza). */
 const looksLikeCode = (q: string) => /^[0-9A-Za-z._-]{1,40}$/.test(q);
 
@@ -64,7 +79,7 @@ export async function searchProducts(
   tenantId: string,
   query: ProductFilters,
 ): Promise<ProductPage> {
-  const { page, pageSize, categoryId, brandId, active } = query;
+  const { page, pageSize, categoryId, brandId, active, stock } = query;
   // Los comodines de LIKE no significan nada en un nombre de producto: se sacan.
   const q = (query.q ?? '').replace(/[%_\\]/g, ' ').trim();
 
@@ -73,12 +88,17 @@ export async function searchProducts(
       .$if(categoryId !== undefined, (qb) => qb.where('p.category_id', '=', categoryId ?? ''))
       .$if(brandId !== undefined, (qb) => qb.where('p.brand_id', '=', brandId ?? ''))
       .$if(active !== undefined, (qb) => qb.where('p.is_active', '=', active === 'true'))
+      .$if(stock !== undefined, (qb) => qb.where(stockFilterSql(stock ?? 'out')))
+      .select(branchStockSql().as('stock'))
       .select(sql<number>`(count(*) over ())::int`.as('total'))
       .limit(pageSize)
       .offset((page - 1) * pageSize);
 
-  const page_ = (rows: (Product & { total: number })[], matchedBy: ProductPage['matchedBy']) => ({
-    items: rows.map(({ total: _total, ...p }) => p),
+  const page_ = (
+    rows: (Product & { stock: BranchStockRow[]; total: number })[],
+    matchedBy: ProductPage['matchedBy'],
+  ) => ({
+    items: rows.map(({ total: _total, stock: rows_, ...p }): CatalogProduct => withStock(p, rows_)),
     total: rows[0]?.total ?? 0,
     matchedBy,
   });
@@ -156,7 +176,7 @@ export async function productDetail(
   tenantId: string,
   product: Product,
 ): Promise<ProductDetail> {
-  const [barcodeList, synonyms, prices, suppliers] = await Promise.all([
+  const [barcodeList, synonyms, prices, suppliers, stock] = await Promise.all([
     db
       .selectFrom('product_barcodes')
       .select(['id', 'code', 'kind', sql<number>`factor::float8`.as('factor')])
@@ -195,13 +215,28 @@ export async function productDetail(
         'sp.supplier_code as supplierCode',
         sql<number | null>`sp.last_cost::float8`.as('lastCost'),
         sql<number>`sp.purchase_factor::float8`.as('purchaseFactor'),
+        'sp.is_preferred as isPreferred',
       ])
       .where('sp.tenant_id', '=', tenantId)
       .where('sp.product_id', '=', product.id)
+      .orderBy('sp.is_preferred', 'desc')
       .orderBy('s.name')
       .execute(),
+    db
+      .selectFrom('products as p')
+      .select(branchStockSql().as('stock'))
+      .where('p.tenant_id', '=', tenantId)
+      .where('p.id', '=', product.id)
+      .executeTakeFirstOrThrow(),
   ]);
-  return { ...product, barcodeList, synonyms, prices, suppliers };
+  return {
+    ...product,
+    barcodeList,
+    synonyms,
+    prices,
+    suppliers,
+    stock: withStock({}, stock.stock).stock,
+  };
 }
 
 /**
