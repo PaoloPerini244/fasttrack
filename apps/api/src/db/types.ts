@@ -331,6 +331,15 @@ export interface PurchaseOrdersTable {
   updated_at: UpdatedAt;
 }
 
+export interface DemoMailRecipientsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  email: string;
+  token: string;
+  ip: string | null;
+  created_at: Generated<Date>;
+}
+
 export interface ReplenishmentItemsTable {
   id: Generated<string>;
   tenant_id: string;
@@ -684,6 +693,7 @@ export interface MailDeliveriesTable {
 export interface Database {
   mail_deliveries: MailDeliveriesTable;
   replenishment_items: ReplenishmentItemsTable;
+  demo_mail_recipients: DemoMailRecipientsTable;
   demo_invites: DemoInvitesTable;
   tenants: TenantsTable;
   branches: BranchesTable;

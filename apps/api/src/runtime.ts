@@ -36,7 +36,10 @@ export async function startWorker(
     demoTenantSlug: config.DEMO_TENANT_SLUG,
     logger,
   });
-  await startReplenishmentJobs(boss, db, logger);
+  await startReplenishmentJobs(boss, db, logger, {
+    demoTenantSlug: config.DEMO_TENANT_SLUG,
+    webUrl: new URL(config.PUBLIC_API_URL).origin,
+  });
   logger.info('Worker listo');
   return {
     boss,

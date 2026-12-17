@@ -11,7 +11,9 @@ import { orderDetail } from '../../src/modules/purchases/service.js';
 import {
   listHistory,
   listItems,
+  removeDemoRecipient,
   runTenant,
+  sendDemoNow,
   saveSettings,
   setExcluded,
 } from '../../src/modules/replenishment/service.js';
@@ -98,6 +100,43 @@ afterAll(async () => {
   await Promise.all([owner.destroy(), db.destroy()]);
 });
 
+const visitor = `visita-${run}@demo.test`;
+const demo = { webUrl: 'https://fasttrack.test' };
+
+describe('demo: probalo con tu mail', () => {
+  it('manda ya el pedido acumulado al visitante, sin registrar órdenes', async () => {
+    const before = (await listItems(db, actor)).length;
+    const result = await sendDemoNow(db, boss, {
+      tenantId: store.tenantId,
+      email: visitor,
+      ip: '203.0.113.9',
+      dailyMax: 20,
+      ...demo,
+    });
+    expect(result).toMatchObject({ email: visitor, mails: 1 });
+    const mail = await db
+      .selectFrom('mail_deliveries')
+      .select(['to_address', 'text_body'])
+      .where('tenant_id', '=', store.tenantId)
+      .where('kind', '=', 'replenishment-demo')
+      .executeTakeFirstOrThrow();
+    expect(mail.to_address).toBe(visitor);
+    expect(mail.text_body).toContain('Yerba Playadito 1 kg');
+    expect(mail.text_body).toContain(`https://fasttrack.test/baja?token=${result.token}`);
+    expect(await listHistory(db, actor)).toEqual([]);
+    expect(await listItems(db, actor)).toHaveLength(before);
+
+    // Darse de baja borra al visitante: la corrida semanal de abajo va al proveedor.
+    await removeDemoRecipient(db, result.token);
+    const left = await db
+      .selectFrom('demo_mail_recipients')
+      .select('id')
+      .where('tenant_id', '=', store.tenantId)
+      .execute();
+    expect(left).toEqual([]);
+  });
+});
+
 describe('reposición semanal', () => {
   it('a mitad de semana solo acumula', async () => {
     const result = await runTenant(db, boss, store.tenantId, { now: at('2026-12-17T10:00:00') });
@@ -129,6 +168,7 @@ describe('reposición semanal', () => {
       .selectFrom('mail_deliveries')
       .select(['kind', 'subject', 'text_body'])
       .where('tenant_id', '=', store.tenantId)
+      .where('kind', '=', 'replenishment')
       .executeTakeFirstOrThrow();
     expect(mail.kind).toBe('replenishment');
     expect(mail.text_body).toContain(`OC-${String(order?.number).padStart(5, '0')}`);
@@ -154,5 +194,41 @@ describe('reposición semanal', () => {
     });
     expect(result.status).toBe('registered');
     expect((await orderDetail(db, actor, order?.id ?? '')).status).toBe('received');
+  });
+});
+
+describe('demo: automáticos a los visitantes', () => {
+  it('lo acumulado va a cada visitante anotado, con enlace de baja', async () => {
+    // Taragüí (que quedó esperando) pasa a tener proveedor principal.
+    await owner
+      .insertInto('supplier_products')
+      .values({
+        tenant_id: store.tenantId,
+        supplier_id: supplierId,
+        product_id: store.products.taragui,
+        last_cost: 2500,
+        is_preferred: true,
+      })
+      .execute();
+    const { token } = await sendDemoNow(db, boss, {
+      tenantId: store.tenantId,
+      email: visitor,
+      ip: null,
+      dailyMax: 20,
+      ...demo,
+    });
+    const result = await runTenant(db, boss, store.tenantId, { force: true, demo });
+    expect(result).toMatchObject({ due: true, orders: 1, mails: 1 });
+    const [order] = await listHistory(db, actor);
+    expect(order?.to).toBe(visitor);
+    const mail = await db
+      .selectFrom('mail_deliveries')
+      .select('text_body')
+      .where('tenant_id', '=', store.tenantId)
+      .where('kind', '=', 'replenishment')
+      .where('to_address', '=', visitor)
+      .executeTakeFirstOrThrow();
+    expect(mail.text_body).toContain(`OC-${String(order?.number).padStart(5, '0')}`);
+    expect(mail.text_body).toContain(`/baja?token=${token}`);
   });
 });

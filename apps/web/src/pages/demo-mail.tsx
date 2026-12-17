@@ -1,0 +1,163 @@
+import { demoMailRequestSchema } from '@fasttrack/shared';
+import { Alert, App, Button, Card, Flex, Input, Result, Typography } from 'antd';
+import { useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router';
+import { errorMessage } from '../api/client.js';
+import { useSendDemoMail, useUnsubscribeDemoMail } from '../api/replenishment.js';
+
+// Demo (Hito R4b): el visitante anota su mail y recibe el pedido acumulado. El token de baja vive en
+// el navegador porque el visitante de solo lectura es una cuenta compartida.
+const STORAGE_KEY = 'fasttrack-demo-mail';
+
+interface Saved {
+  email: string;
+  token: string;
+}
+
+function readSaved(): Saved | null {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as Saved) : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeSaved(value: Saved | null) {
+  try {
+    if (value) localStorage.setItem(STORAGE_KEY, JSON.stringify(value));
+    else localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Sin almacenamiento (modo privado): la baja queda por el enlace del mail.
+  }
+}
+
+export function DemoMailCard() {
+  const send = useSendDemoMail();
+  const unsubscribe = useUnsubscribeDemoMail();
+  const { message } = App.useApp();
+  const [saved, setSaved] = useState<Saved | null>(readSaved);
+  const [email, setEmail] = useState(saved?.email ?? '');
+  const valid = demoMailRequestSchema.safeParse({ email: email.trim() }).success;
+
+  const submit = () => {
+    send.mutate(email.trim(), {
+      onSuccess: (result) => {
+        const next = { email: result.email, token: result.token };
+        writeSaved(next);
+        setSaved(next);
+        void message.success(
+          result.mails > 0
+            ? `Listo: te mandamos ${String(result.mails)} mail(s) con el pedido. Revisá también spam.`
+            : 'Anotado. Ahora no hay nada para pedir: te llega cuando algo quede bajo el mínimo.',
+        );
+      },
+      onError: (e) => void message.error(errorMessage(e)),
+    });
+  };
+
+  const remove = () => {
+    if (!saved) return;
+    unsubscribe.mutate(saved.token, {
+      onSuccess: () => {
+        writeSaved(null);
+        setSaved(null);
+        setEmail('');
+        void message.success('Listo: no te llegan más mails de la demo.');
+      },
+      onError: (e) => void message.error(errorMessage(e)),
+    });
+  };
+
+  return (
+    <Card size="small" title="Probalo con tu mail">
+      <Flex vertical gap={12}>
+        <Typography.Text type="secondary">
+          Poné tu mail y te llega ya el pedido que hoy saldría a los proveedores, completo y armado
+          igual. Mientras estés anotado, los pedidos automáticos de la demo también te llegan a vos.
+          La demo se reinicia todos los días y con ella la lista de mails.
+        </Typography.Text>
+        <Flex gap={8} wrap>
+          <Input
+            type="email"
+            placeholder="tu@mail.com"
+            autoComplete="email"
+            value={email}
+            maxLength={200}
+            style={{ flex: '1 1 220px' }}
+            onChange={(e) => {
+              setEmail(e.target.value);
+            }}
+            onPressEnter={() => {
+              if (valid) submit();
+            }}
+          />
+          <Button type="primary" disabled={!valid} loading={send.isPending} onClick={submit}>
+            Mandarme el pedido ahora
+          </Button>
+        </Flex>
+        {saved && (
+          <Alert
+            type="info"
+            showIcon
+            title={`Anotado: ${saved.email}`}
+            action={
+              <Button size="small" danger loading={unsubscribe.isPending} onClick={remove}>
+                Eliminar mi mail
+              </Button>
+            }
+          />
+        )}
+      </Flex>
+    </Card>
+  );
+}
+
+/** `/baja?token=…`: el enlace «Dejar de recibir» de los mails de la demo. */
+export function UnsubscribePage() {
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const unsubscribe = useUnsubscribeDemoMail();
+  const token = params.get('token') ?? '';
+
+  if (unsubscribe.isSuccess) {
+    writeSaved(null);
+    return (
+      <Result
+        status="success"
+        title="Listo"
+        subTitle="No te llegan más mails de la demo de Fasttrack."
+        extra={
+          <Button type="primary" onClick={() => void navigate('/entrar')}>
+            Ir a Fasttrack
+          </Button>
+        }
+      />
+    );
+  }
+  return (
+    <Result
+      status="info"
+      title="Dejar de recibir mails de la demo"
+      subTitle="Dejás de recibir los pedidos de reposición de la demo de Fasttrack."
+      extra={
+        <Flex vertical gap={12} align="center">
+          {unsubscribe.isError && (
+            <Alert type="error" showIcon title={errorMessage(unsubscribe.error)} />
+          )}
+          <Button
+            type="primary"
+            danger
+            disabled={token.length < 10}
+            loading={unsubscribe.isPending}
+            onClick={() => {
+              unsubscribe.mutate(token);
+            }}
+          >
+            Dejar de recibir
+          </Button>
+        </Flex>
+      }
+    />
+  );
+}

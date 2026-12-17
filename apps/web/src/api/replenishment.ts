@@ -1,4 +1,5 @@
 import {
+  demoMailResultSchema,
   replenishmentItemSchema,
   replenishmentOrderSchema,
   replenishmentSettingsSchema,
@@ -53,5 +54,26 @@ export function useExcludeItem() {
     mutationFn: ({ id, excluded }: { id: string; excluded: boolean }) =>
       apiRequest(`/replenishment/items/${id}/exclude`, { method: 'POST', body: { excluded } }),
     onSuccess: invalidate,
+  });
+}
+
+export function useSendDemoMail() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (email: string) =>
+      apiRequest('/replenishment/demo-mail', {
+        method: 'POST',
+        body: { email },
+        schema: demoMailResultSchema,
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+/** Baja de un visitante de la demo (sin sesión: la usa también el enlace del mail). */
+export function useUnsubscribeDemoMail() {
+  return useMutation({
+    mutationFn: (token: string) =>
+      apiRequest('/demo/mail/unsubscribe', { method: 'POST', body: { token } }),
   });
 }

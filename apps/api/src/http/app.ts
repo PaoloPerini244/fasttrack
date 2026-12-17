@@ -26,7 +26,11 @@ import { mcpRoutes } from '../modules/mcp/server.js';
 import { reservationRoutes } from '../modules/orders/reservation-routes.js';
 import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
-import { replenishmentRoutes } from '../modules/replenishment/routes.js';
+import {
+  demoMailUnsubscribeRoutes,
+  replenishmentRoutes,
+  type DemoMailDeps,
+} from '../modules/replenishment/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
@@ -55,6 +59,8 @@ export interface AppDeps {
   demoViewerEmail?: string;
   /** Corrida de la reposición (solo con el worker en este proceso): POST /internal/replenishment/run. */
   runReplenishment?: (force: boolean) => Promise<unknown>;
+  /** «Probalo con tu mail» de la demo (solo con el worker en este proceso). */
+  sendDemoMail?: DemoMailDeps['send'];
   /** Commit desplegado, para /health. */
   version?: string;
 }
@@ -78,6 +84,7 @@ export function createApp({
   demoChat: demoChatDeps,
   demoTenantSlug,
   runReplenishment: runReplenishmentNow,
+  sendDemoMail,
   version,
 }: AppDeps): Express {
   const app = express();
@@ -153,7 +160,16 @@ export function createApp({
   app.use('/v1/reports', reportRoutes(db));
   app.use('/v1/orders', orderRoutes(db));
   app.use('/v1/reservations', reservationRoutes(db));
-  app.use('/v1/replenishment', replenishmentRoutes(db));
+  app.use('/v1/demo/mail', demoMailUnsubscribeRoutes(db));
+  app.use(
+    '/v1/replenishment',
+    replenishmentRoutes(
+      db,
+      demoTenantSlug
+        ? { tenantSlug: demoTenantSlug, ...(sendDemoMail ? { send: sendDemoMail } : {}) }
+        : undefined,
+    ),
+  );
   // Correr la reposición a mano: solo detrás del Worker (el secreto ya se exigió arriba).
   if (internalSecret && runReplenishmentNow) {
     app.post('/internal/replenishment/run', async (req, res) => {

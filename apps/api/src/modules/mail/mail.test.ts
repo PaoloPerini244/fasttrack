@@ -71,7 +71,14 @@ describe('resolveRecipient (guardia de la demo)', () => {
     });
   });
 
-  it('en la demo va siempre a MAIL_DEMO_TO', () => {
+  it('en la demo va al visitante anotado, también sin MAIL_DEMO_TO', () => {
+    const visitor = { ...base, to: 'visita@test.com', isDemo: true, isDemoRecipient: true };
+    expect(resolveRecipient(visitor)).toEqual({ ok: true, to: 'visita@test.com' });
+    expect(resolveRecipient({ ...visitor, demoTo: undefined }).ok).toBe(true);
+    expect(resolveRecipient({ ...visitor, sentToday: 3 }).ok).toBe(false);
+  });
+
+  it('en la demo, lo que no es de un visitante va a MAIL_DEMO_TO', () => {
     expect(resolveRecipient({ ...base, isDemo: true })).toEqual({ ok: true, to: 'yo@mio.com' });
   });
 
@@ -93,6 +100,7 @@ function memoryStore(mail: PendingMail, sentToday = 0) {
   const store: MailStore = {
     load: (id) => Promise.resolve(id === state.id ? { ...state } : undefined),
     countSentToday: () => Promise.resolve(sentToday),
+    isDemoRecipient: () => Promise.resolve(false),
     markSent: (_id, sentTo) => {
       Object.assign(state, { status: 'sent', sentTo, attempts: state.attempts + 1 });
       return Promise.resolve();

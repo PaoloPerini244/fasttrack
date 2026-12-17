@@ -72,6 +72,7 @@ export interface PendingMail {
 export interface MailStore {
   load(id: string): Promise<PendingMail | undefined>;
   countSentToday(tenantSlug: string): Promise<number>;
+  isDemoRecipient(tenantSlug: string, email: string): Promise<boolean>;
   markSent(id: string, sentTo: string, providerId: string): Promise<void>;
   markBlocked(id: string, reason: string): Promise<void>;
   markAttempt(id: string, error: string, failed: boolean): Promise<void>;
@@ -102,6 +103,7 @@ export async function deliverMail(
     isDemo,
     to: mail.to,
     demoTo: config.MAIL_DEMO_TO,
+    isDemoRecipient: isDemo && (await store.isDemoRecipient(mail.tenantSlug, mail.to)),
     sentToday: isDemo ? await store.countSentToday(mail.tenantSlug) : 0,
     dailyMax: config.MAIL_DEMO_DAILY_MAX,
   });
@@ -162,6 +164,16 @@ export function createMailStore(db: Db): MailStore {
         db,
       );
       return Number(rows[0]?.n ?? 0);
+    },
+    async isDemoRecipient(tenantSlug, email) {
+      const row = await db
+        .selectFrom('demo_mail_recipients as r')
+        .innerJoin('tenants as t', 't.id', 'r.tenant_id')
+        .select('r.id')
+        .where('t.slug', '=', tenantSlug)
+        .where(sql<string>`lower(r.email)`, '=', email.toLowerCase())
+        .executeTakeFirst();
+      return row !== undefined;
     },
     async markSent(id, sentTo, providerId) {
       await db

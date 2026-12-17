@@ -1,4 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import type {
+  DemoMailResult,
   ReplenishmentItem,
   ReplenishmentOrder,
   ReplenishmentSettings,
@@ -119,6 +121,72 @@ async function loadItems(conn: Conn, tenantId: string, branchId: string | null =
 
 const quantityOf = (r: ItemRow) => suggestedQuantity(r);
 
+/** Ubicación donde entra lo pedido en cada sucursal (recepción, depósito o salón). */
+async function loadLocations(conn: Conn, tenantId: string): Promise<Map<string, string>> {
+  const { rows } = await sql<{ id: string; branchId: string }>`
+    select distinct on (branch_id) id, branch_id as "branchId"
+    from locations
+    where tenant_id = ${tenantId} and is_active
+      and kind in ('receiving', 'storage', 'sales_floor')
+    order by branch_id, array_position(array['receiving', 'storage', 'sales_floor'], kind), name`.execute(
+    conn,
+  );
+  return new Map(rows.map((l) => [l.branchId, l.id]));
+}
+
+/** Qué sale en el pedido (`lines`) y qué pendientes se cierran con él (`done`). */
+function pendingLines(items: ItemRow[], locationOf: Map<string, string>) {
+  const lines: PlanLine[] = [];
+  const done: string[] = [];
+  for (const item of items) {
+    // Sacado por el dueño: sale de este pedido (si sigue bajo mínimo, se vuelve a anotar).
+    if (item.excluded) {
+      done.push(item.id);
+      continue;
+    }
+    // Sin proveedor con mail o sin ubicación de destino: queda esperando y el panel lo avisa.
+    if (!item.supplierId || !item.supplierEmail || !item.supplierActive) continue;
+    if (!locationOf.has(item.branchId)) continue;
+    const quantity = quantityOf(item);
+    done.push(item.id);
+    if (quantity <= 0) continue;
+    lines.push({
+      itemId: item.id,
+      productId: item.productId,
+      sku: item.sku,
+      productName: item.productName,
+      supplierCode: item.supplierCode,
+      unit: item.unit,
+      unitCost: item.lastCost ?? 0,
+      branchId: item.branchId,
+      branchName: item.branchName,
+      supplierId: item.supplierId,
+      supplierName: item.supplierName ?? '',
+      supplierEmail: item.supplierEmail,
+      quantity,
+    });
+  }
+  return { lines, done };
+}
+
+/** Negocio de la demo: los pedidos van a los visitantes anotados, con enlace de baja. */
+export interface DemoMailOptions {
+  /** Dirección pública del panel (para el enlace «Dejar de recibir»). */
+  webUrl: string;
+}
+
+const unsubscribeUrl = (demo: DemoMailOptions | undefined, token: string) =>
+  demo ? `${demo.webUrl}/baja?token=${encodeURIComponent(token)}` : undefined;
+
+async function demoRecipients(conn: Conn, tenantId: string) {
+  return conn
+    .selectFrom('demo_mail_recipients')
+    .select(['email', 'token'])
+    .where('tenant_id', '=', tenantId)
+    .orderBy('created_at')
+    .execute();
+}
+
 export interface RunResult {
   due: boolean;
   orders: number;
@@ -134,7 +202,11 @@ export async function runTenant(
   db: Db,
   boss: PgBoss,
   tenantId: string,
-  { now = new Date(), force = false }: { now?: Date; force?: boolean } = {},
+  {
+    now = new Date(),
+    force = false,
+    demo,
+  }: { now?: Date; force?: boolean; demo?: DemoMailOptions | undefined } = {},
 ): Promise<RunResult> {
   return db.transaction().execute(async (trx) => {
     await sql`select pg_advisory_xact_lock(hashtext('replenishment'), hashtext(${tenantId}))`.execute(
@@ -159,48 +231,14 @@ export async function runTenant(
       return { due: false, orders: 0, mails: 0, pending: items.length };
     }
 
-    const locations = await sql<{ id: string; branchId: string }>`
-      select distinct on (branch_id) id, branch_id as "branchId"
-      from locations
-      where tenant_id = ${tenantId} and is_active
-        and kind in ('receiving', 'storage', 'sales_floor')
-      order by branch_id, array_position(array['receiving', 'storage', 'sales_floor'], kind), name`.execute(
-      trx,
-    );
-    const locationOf = new Map(locations.rows.map((l) => [l.branchId, l.id]));
-
-    const lines: PlanLine[] = [];
-    const done: string[] = [];
-    for (const item of items) {
-      // Sacado por el dueño: sale de este pedido (si sigue bajo mínimo, se vuelve a anotar).
-      if (item.excluded) {
-        done.push(item.id);
-        continue;
-      }
-      // Sin proveedor con mail o sin ubicación de destino: queda esperando y el panel lo avisa.
-      if (!item.supplierId || !item.supplierEmail || !item.supplierActive) continue;
-      if (!locationOf.has(item.branchId)) continue;
-      const quantity = quantityOf(item);
-      done.push(item.id);
-      if (quantity <= 0) continue;
-      lines.push({
-        itemId: item.id,
-        productId: item.productId,
-        sku: item.sku,
-        productName: item.productName,
-        supplierCode: item.supplierCode,
-        unit: item.unit,
-        unitCost: item.lastCost ?? 0,
-        branchId: item.branchId,
-        branchName: item.branchName,
-        supplierId: item.supplierId,
-        supplierName: item.supplierName ?? '',
-        supplierEmail: item.supplierEmail,
-        quantity,
-      });
-    }
+    const locationOf = await loadLocations(trx, tenantId);
+    const { lines, done } = pendingLines(items, locationOf);
+    // En la demo, el pedido va a cada visitante anotado; sin visitantes, al proveedor (la guardia
+    // del mail lo cambia por MAIL_DEMO_TO).
+    const visitors = demo ? await demoRecipients(trx, tenantId) : [];
 
     let orders = 0;
+    let mails = 0;
     const plans = groupBySupplier(lines);
     for (const plan of plans) {
       const numbers = new Map<string, string>();
@@ -235,18 +273,25 @@ export async function runTenant(
         orderIds.push(order.id);
         orders += 1;
       }
-      const mail = orderMail(tenant.name, plan, numbers);
-      const deliveryId = await enqueueMail(trx, boss, {
-        tenantId,
-        kind: 'replenishment',
-        to: plan.supplierEmail,
-        ...mail,
-      });
+      const targets = visitors.length
+        ? visitors.map((v) => ({ to: v.email, unsubscribe: unsubscribeUrl(demo, v.token) }))
+        : [{ to: plan.supplierEmail, unsubscribe: undefined }];
+      let deliveryId: string | undefined;
+      for (const target of targets) {
+        const id = await enqueueMail(trx, boss, {
+          tenantId,
+          kind: 'replenishment',
+          to: target.to,
+          ...orderMail(tenant.name, plan, numbers, target.unsubscribe),
+        });
+        deliveryId ??= id;
+      }
       await trx
         .updateTable('purchase_orders')
-        .set({ mail_delivery_id: deliveryId })
+        .set({ mail_delivery_id: deliveryId ?? null })
         .where('id', 'in', orderIds)
         .execute();
+      mails += targets.length;
     }
 
     if (done.length > 0)
@@ -256,7 +301,7 @@ export async function runTenant(
       .set({ replenishment_last_run_at: now })
       .where('id', '=', tenantId)
       .execute();
-    return { due: true, orders, mails: plans.length, pending: items.length - done.length };
+    return { due: true, orders, mails, pending: items.length - done.length };
   });
 }
 
@@ -265,15 +310,94 @@ export async function runReplenishment(
   db: Db,
   boss: PgBoss,
   logger: Logger,
-  options: { force?: boolean } = {},
+  options: { force?: boolean; demoTenantSlug?: string; webUrl?: string } = {},
 ): Promise<RunResult[]> {
   const results: RunResult[] = [];
+  const demoId = options.demoTenantSlug
+    ? (
+        await db
+          .selectFrom('tenants')
+          .select('id')
+          .where('slug', '=', options.demoTenantSlug)
+          .executeTakeFirst()
+      )?.id
+    : undefined;
   for (const tenantId of await tenantIds(db)) {
-    const result = await runTenant(db, boss, tenantId, options);
+    const demo = tenantId === demoId && options.webUrl ? { webUrl: options.webUrl } : undefined;
+    const result = await runTenant(db, boss, tenantId, { force: options.force ?? false, demo });
     logger.info({ tenantId, ...result }, 'Reposición');
     results.push(result);
   }
   return results;
+}
+
+/** Mails de la demo de hoy (enviados o en cola), para avisar el tope antes de encolar. */
+async function demoMailsToday(conn: Conn, tenantId: string): Promise<number> {
+  const { rows } = await sql<{ n: string }>`
+    select count(*) as n from mail_deliveries
+    where tenant_id = ${tenantId} and status in ('queued', 'sent')
+      and created_at >= (date_trunc('day', now() at time zone ${BUSINESS_TZ}) at time zone ${BUSINESS_TZ})`.execute(
+    conn,
+  );
+  return Number(rows[0]?.n ?? 0);
+}
+
+/**
+ * «Probalo con tu mail» (demo): anota al visitante y le manda ya lo acumulado, un mail por
+ * proveedor, igual al del proveedor pero sin registrar órdenes ni sacar nada del próximo pedido.
+ */
+export async function sendDemoNow(
+  db: Db,
+  boss: PgBoss,
+  input: { tenantId: string; email: string; ip: string | null; dailyMax: number } & DemoMailOptions,
+): Promise<DemoMailResult> {
+  return db.transaction().execute(async (trx) => {
+    await sql`select pg_advisory_xact_lock(hashtext('replenishment'), hashtext(${input.tenantId}))`.execute(
+      trx,
+    );
+    const { rows } = await sql<{ email: string; token: string }>`
+      insert into demo_mail_recipients (tenant_id, email, token, ip)
+      values (${input.tenantId}, ${input.email}, ${randomBytes(24).toString('base64url')}, ${input.ip})
+      on conflict (tenant_id, lower(email)) do update set ip = excluded.ip
+      returning email, token`.execute(trx);
+    const recipient = rows[0];
+    if (!recipient) throw new Error('No se pudo anotar el mail');
+
+    await collectItems(trx, input.tenantId);
+    const items = await loadItems(trx, input.tenantId);
+    const { lines } = pendingLines(items, await loadLocations(trx, input.tenantId));
+    const plans = groupBySupplier(lines);
+    if (
+      plans.length > 0 &&
+      (await demoMailsToday(trx, input.tenantId)) + plans.length > input.dailyMax
+    ) {
+      throw new AppError(
+        429,
+        'rate_limited',
+        'Por hoy se terminaron los mails de la demo. Probá mañana.',
+      );
+    }
+    const tenant = await trx
+      .selectFrom('tenants')
+      .select('name')
+      .where('id', '=', input.tenantId)
+      .executeTakeFirstOrThrow();
+    for (const plan of plans) {
+      const numbers = new Map(plan.branches.map((b) => [b.branchId, 'Pedido de prueba']));
+      await enqueueMail(trx, boss, {
+        tenantId: input.tenantId,
+        kind: 'replenishment-demo',
+        to: recipient.email,
+        ...orderMail(tenant.name, plan, numbers, unsubscribeUrl(input, recipient.token)),
+      });
+    }
+    return { email: recipient.email, token: recipient.token, mails: plans.length };
+  });
+}
+
+/** Baja de un visitante de la demo (tarjeta o enlace del mail). Un token que no existe no avisa. */
+export async function removeDemoRecipient(db: Db, token: string): Promise<void> {
+  await db.deleteFrom('demo_mail_recipients').where('token', '=', token).execute();
 }
 
 export async function getSettings(db: Db, tenantId: string): Promise<ReplenishmentSettings> {
@@ -296,7 +420,7 @@ export async function getSettings(db: Db, tenantId: string): Promise<Replenishme
     : isDue(schedule, now, t.lastRunAt, BUSINESS_TZ)
       ? now
       : nextSlot(schedule, now, BUSINESS_TZ);
-  return { ...t, nextRunAt };
+  return { ...t, nextRunAt, demoMail: false };
 }
 
 /**

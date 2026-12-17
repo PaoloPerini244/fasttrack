@@ -7,6 +7,7 @@ import { AppShell } from './components/app-shell.js';
 import { BranchesPage } from './pages/branches-page.js';
 import { CatalogPage } from './pages/catalog-page.js';
 import { ChatPage } from './pages/chat-page.js';
+import { UnsubscribePage } from './pages/demo-mail.js';
 import { HomePage } from './pages/home-page.js';
 import { AccountLoginPage, LoginPage } from './pages/login-page.js';
 import { SignupPage } from './pages/signup-page.js';
@@ -56,6 +57,7 @@ export const router = createBrowserRouter([
   { path: '/entrar/cuenta', Component: AccountLoginPage },
   { path: '/crear-cuenta', Component: SignupPage },
   { path: '/probar', Component: ChatPage },
+  { path: '/baja', Component: UnsubscribePage },
   {
     Component: PanelLayout,
     children: [

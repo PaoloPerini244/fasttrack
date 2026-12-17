@@ -37,6 +37,8 @@ export const replenishmentSettingsSchema = replenishmentSettingsInputSchema.exte
   lastRunAt: z.coerce.date().nullable(),
   /** Próximo envío; si ya pasó (Render dormido), sale en la próxima corrida. */
   nextRunAt: z.coerce.date().nullable(),
+  /** Negocio de la demo: muestra la tarjeta «Probalo con tu mail». */
+  demoMail: z.boolean().default(false),
 });
 export type ReplenishmentSettings = z.infer<typeof replenishmentSettingsSchema>;
 
@@ -80,3 +82,15 @@ export const MAIL_STATUS_LABELS: Record<string, string> = {
   blocked: 'Frenado',
   failed: 'Falló',
 };
+
+// «Probalo con tu mail» (demo, Hito R4b): el visitante anota su mail y recibe el pedido acumulado.
+export const demoMailRequestSchema = z.object({ email: z.email().max(200) });
+export const demoMailResultSchema = z.object({
+  email: z.string(),
+  /** Para darse de baja desde la tarjeta (se guarda en el navegador). */
+  token: z.string(),
+  /** Mails que salieron (uno por proveedor); 0 si no hay nada para pedir. */
+  mails: z.number(),
+});
+export type DemoMailResult = z.infer<typeof demoMailResultSchema>;
+export const demoMailUnsubscribeSchema = z.object({ token: z.string().min(10).max(100) });

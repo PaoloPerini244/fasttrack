@@ -4,7 +4,7 @@ import { createApp } from './http/app.js';
 import { createFakeLlm } from './modules/bot/fake-llm.js';
 import { createGeminiLlm } from './modules/bot/gemini-llm.js';
 import { createLogger } from './logger.js';
-import { runReplenishment } from './modules/replenishment/service.js';
+import { runReplenishment, sendDemoNow } from './modules/replenishment/service.js';
 import { startWorker } from './runtime.js';
 
 loadDotenv();
@@ -30,6 +30,9 @@ const demoChat = llm
       logger,
     }
   : undefined;
+// Enlaces de los mails («Dejar de recibir»): el panel vive en el mismo dominio que el proxy /api.
+const webUrl = new URL(config.PUBLIC_API_URL).origin;
+const demoOptions = { demoTenantSlug: config.DEMO_TENANT_SLUG, webUrl };
 const server = createApp({
   db,
   logger,
@@ -39,7 +42,16 @@ const server = createApp({
   ...(demoChat ? { demoChat } : {}),
   demoTenantSlug: config.DEMO_TENANT_SLUG,
   ...(worker
-    ? { runReplenishment: (force: boolean) => runReplenishment(db, worker.boss, logger, { force }) }
+    ? {
+        runReplenishment: (force: boolean) =>
+          runReplenishment(db, worker.boss, logger, { force, ...demoOptions }),
+        sendDemoMail: (input) =>
+          sendDemoNow(db, worker.boss, {
+            ...input,
+            webUrl,
+            dailyMax: config.MAIL_DEMO_DAILY_MAX,
+          }),
+      }
     : {}),
   ...(config.DEMO_VIEWER_EMAIL ? { demoViewerEmail: config.DEMO_VIEWER_EMAIL } : {}),
   ...(config.RENDER_GIT_COMMIT ? { version: config.RENDER_GIT_COMMIT } : {}),

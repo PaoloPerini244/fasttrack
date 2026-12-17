@@ -79,6 +79,8 @@ export function orderMail(
   businessName: string,
   plan: SupplierPlan,
   numbers: Map<string, string>,
+  /** En la demo: enlace para que el visitante deje de recibir estos mails. */
+  unsubscribeUrl?: string,
 ): { subject: string; html: string; text: string } {
   const subject = `Pedido de ${businessName}`;
   const sections = plan.branches.map((b) => {
@@ -106,7 +108,15 @@ export function orderMail(
   });
   const body = html`<p>Hola ${plan.supplierName}, te pasamos el pedido de ${businessName}:</p>
     ${sections}
-    <p>Al despachar, mencioná el número de orden. Gracias.</p>`;
+    <p>Al despachar, mencioná el número de orden. Gracias.</p>
+    ${
+      unsubscribeUrl
+        ? html`<p style="font-size:12px;color:#888">
+            Recibís este mail porque lo pediste en la demo de Fasttrack.
+            <a href="${unsubscribeUrl}">Dejar de recibir</a>
+          </p>`
+        : ''
+    }`;
   const text = [
     `Hola ${plan.supplierName}, te pasamos el pedido de ${businessName}:`,
     ...plan.branches.flatMap((b) => [
@@ -119,6 +129,9 @@ export function orderMail(
     ]),
     '',
     'Al despachar, mencioná el número de orden. Gracias.',
+    ...(unsubscribeUrl
+      ? ['', `Recibís este mail porque lo pediste en la demo de Fasttrack: ${unsubscribeUrl}`]
+      : []),
   ].join('\n');
   return { subject, html: mailLayout(subject, body), text };
 }

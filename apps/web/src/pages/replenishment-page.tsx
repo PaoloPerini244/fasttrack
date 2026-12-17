@@ -35,6 +35,7 @@ import {
   useReplenishmentSettings,
   useSaveReplenishmentSettings,
 } from '../api/replenishment.js';
+import { DemoMailCard } from './demo-mail.js';
 import { SupplierDrafts } from './supplier-drafts.js';
 
 const fmtQty = (q: string) => Number(q).toLocaleString('es-AR', { maximumFractionDigits: 3 });
@@ -55,6 +56,7 @@ const MAIL_COLORS: Record<string, string> = {
  */
 export function ReplenishmentPage() {
   const canReceive = useCan('stock.receive');
+  const demoMail = useReplenishmentSettings().data?.demoMail ?? false;
   return (
     <Flex vertical gap={16}>
       <div>
@@ -66,6 +68,7 @@ export function ReplenishmentPage() {
           pidiendo hasta el máximo.
         </Typography.Text>
       </div>
+      {demoMail && <DemoMailCard />}
       <SettingsCard />
       <Tabs
         items={[
