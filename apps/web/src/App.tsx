@@ -8,12 +8,10 @@ import { BranchesPage } from './pages/branches-page.js';
 import { CatalogPage } from './pages/catalog-page.js';
 import { ChatPage } from './pages/chat-page.js';
 import { HomePage } from './pages/home-page.js';
-import { LoginPage } from './pages/login-page.js';
+import { AccountLoginPage, LoginPage } from './pages/login-page.js';
 import { SignupPage } from './pages/signup-page.js';
-import { CountsPage } from './pages/counts-page.js';
 import { OrdersPage } from './pages/orders-page.js';
 import { ReservationsPage } from './pages/reservations-page.js';
-import { PurchasesPage } from './pages/purchases-page.js';
 import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
 import { UsersPage } from './pages/users-page.js';
@@ -54,6 +52,7 @@ function Guard({ permission, children }: { permission: Permission; children: Rea
 
 export const router = createBrowserRouter([
   { path: '/entrar', Component: LoginPage },
+  { path: '/entrar/cuenta', Component: AccountLoginPage },
   { path: '/crear-cuenta', Component: SignupPage },
   { path: '/probar', Component: ChatPage },
   {
@@ -91,22 +90,6 @@ export const router = createBrowserRouter([
         element: (
           <Guard permission="orders.read">
             <ReservationsPage />
-          </Guard>
-        ),
-      },
-      {
-        path: 'compras',
-        element: (
-          <Guard permission="stock.read">
-            <PurchasesPage />
-          </Guard>
-        ),
-      },
-      {
-        path: 'conteos',
-        element: (
-          <Guard permission="stock.read">
-            <CountsPage />
           </Guard>
         ),
       },

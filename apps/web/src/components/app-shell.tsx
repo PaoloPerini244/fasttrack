@@ -1,7 +1,5 @@
 import {
-  AuditOutlined,
   CarryOutOutlined,
-  ShoppingCartOutlined,
   ShoppingOutlined,
   AppstoreOutlined,
   HomeOutlined,
@@ -82,8 +80,6 @@ export const NAV: { key: string; label: string; icon: ReactNode; permission?: Pe
     icon: <CarryOutOutlined />,
     permission: 'orders.read',
   },
-  { key: '/compras', label: 'Compras', icon: <ShoppingCartOutlined />, permission: 'stock.read' },
-  { key: '/conteos', label: 'Inventario', icon: <AuditOutlined />, permission: 'stock.read' },
   { key: '/sucursales', label: 'Sucursales', icon: <ShopOutlined />, permission: 'branches.read' },
   { key: '/usuarios', label: 'Usuarios', icon: <TeamOutlined />, permission: 'users.manage' },
 ];

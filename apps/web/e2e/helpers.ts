@@ -8,7 +8,7 @@ export const OWNER = {
 };
 
 export async function login(page: Page, email: string, password: string) {
-  await page.goto('/entrar');
+  await page.goto('/entrar/cuenta');
   await page.getByLabel('Mail').fill(email);
   await page.getByLabel('Contraseña').fill(password);
   await page.getByRole('button', { name: 'Entrar' }).click();
@@ -18,7 +18,7 @@ export async function login(page: Page, email: string, password: string) {
 export async function logout(page: Page) {
   await page.getByRole('button', { name: /menú de la cuenta/ }).click();
   await page.getByRole('menuitem', { name: 'Salir' }).click();
-  await expect(page).toHaveURL(/\/entrar$/);
+  await expect(page).toHaveURL(/\/entrar(\/cuenta)?$/);
 }
 
 /**

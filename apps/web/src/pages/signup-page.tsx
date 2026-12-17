@@ -19,7 +19,7 @@ export function SignupPage() {
   };
 
   return (
-    <AuthCard title="Crear cuenta" footer={<Link to="/entrar">Ya tengo cuenta</Link>}>
+    <AuthCard title="Crear cuenta" footer={<Link to="/entrar/cuenta">Ya tengo cuenta</Link>}>
       <Typography.Paragraph>
         Crear una cuenta es con invitación. Escribime por cualquiera de estos medios y te paso un
         código de acceso.

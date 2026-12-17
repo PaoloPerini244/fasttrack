@@ -1,5 +1,5 @@
 import { RECEIPT_ISSUES, type SupplierReceipt } from '@fasttrack/shared';
-import { App, Button, Card, Flex, List, Tag, Typography } from 'antd';
+import { App, Button, Card, Empty, Flex, List, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { errorMessage } from '../api/client.js';
 import { useResolveDraft, useSupplierDrafts } from '../api/operations.js';
@@ -20,7 +20,14 @@ export function SupplierDrafts({ canReceive }: { canReceive: boolean }) {
   const drafts = useSupplierDrafts();
   const resolve = useResolveDraft();
   const { message } = App.useApp();
-  if (!drafts.data?.length) return null;
+  if (!drafts.data?.length) {
+    return (
+      <Empty
+        image={Empty.PRESENTED_IMAGE_SIMPLE}
+        description={drafts.isPending ? 'Cargando' : 'No hay recepciones por revisar'}
+      />
+    );
+  }
 
   const run = (d: SupplierReceipt, confirm: boolean) => {
     resolve.mutate(

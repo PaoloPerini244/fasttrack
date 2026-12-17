@@ -4,6 +4,7 @@ import {
   MOVEMENT_TYPE_LABELS,
   REASON_REQUIRED,
   type ManualMovementType,
+  type StockBalance,
   type Transfer,
 } from '@fasttrack/shared';
 import { App, Form, Input, InputNumber, Modal, Select, Table, Typography } from 'antd';
@@ -18,6 +19,7 @@ import {
   useSendTransfer,
   useStockLocations,
 } from '../api/stock.js';
+import { adjustmentDelta, formatDelta } from './stock-adjust.js';
 
 /** Buscador de productos del catálogo (por nombre, con errores de tipeo, o por código). */
 export function ProductPicker({
@@ -222,6 +224,113 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
         <Form.Item label="Comprobante" name="documentRef">
           <Input autoComplete="off" placeholder="Remito, factura, ticket…" />
         </Form.Item>
+      </Form>
+    </Modal>
+  );
+}
+
+interface AdjustForm {
+  counted: number;
+  reason: string;
+  lotCode?: string;
+  expiresOn?: string;
+}
+
+/**
+ * Corrige el saldo de un producto en una ubicación: se carga lo que hay de verdad y se registra un
+ * ajuste por la diferencia (queda en el kardex con su motivo). Reemplaza a los conteos.
+ */
+export function AdjustModal({ balance, onClose }: { balance: StockBalance; onClose: () => void }) {
+  const [form] = Form.useForm<AdjustForm>();
+  const [key] = useState(newIdempotencyKey);
+  const record = useRecordMovement();
+  const { message } = App.useApp();
+  const counted = Form.useWatch('counted', form);
+  const delta = typeof counted === 'number' ? adjustmentDelta(balance.onHand, counted) : null;
+  // Lo que entra de un producto con lotes necesita lote o vencimiento (la API lo exige si lo lleva).
+  const withLots = balance.lots.length > 0 && delta !== null && delta > 0;
+
+  const onFinish = async (v: AdjustForm) => {
+    if (delta === null) {
+      message.info('No hay diferencia: el saldo queda igual');
+      onClose();
+      return;
+    }
+    try {
+      await record.mutateAsync({
+        idempotencyKey: key,
+        type: 'ADJUSTMENT',
+        locationId: balance.locationId,
+        reason: v.reason,
+        lines: [
+          {
+            productId: balance.productId,
+            quantity: delta,
+            lotCode: v.lotCode || undefined,
+            expiresOn: v.expiresOn || undefined,
+          },
+        ],
+      });
+      message.success(`Stock ajustado (${formatDelta(delta)})`);
+      onClose();
+    } catch (err) {
+      if (!showFieldErrors(form, err)) message.error(errorMessage(err));
+    }
+  };
+
+  return (
+    <Modal
+      open
+      title="Ajustar stock"
+      okText="Ajustar"
+      cancelText="Cancelar"
+      confirmLoading={record.isPending}
+      onOk={() => {
+        form.submit();
+      }}
+      onCancel={onClose}
+      destroyOnHidden
+    >
+      <Typography.Paragraph>
+        <Typography.Text strong>{balance.productName}</Typography.Text> en {balance.branchName} ·{' '}
+        {balance.locationName}. Físico en el sistema: {formatQty(balance.onHand)}.
+      </Typography.Paragraph>
+      <Form<AdjustForm>
+        form={form}
+        layout="vertical"
+        requiredMark={false}
+        initialValues={{ counted: Number(balance.onHand) }}
+        onFinish={(v) => void onFinish(v)}
+      >
+        <Form.Item
+          label="Cantidad real"
+          name="counted"
+          extra={
+            delta === null
+              ? 'Lo que hay ahora en la ubicación'
+              : `Diferencia: ${formatDelta(delta)}`
+          }
+          rules={[{ required: true, message: 'Obligatorio' }]}
+        >
+          <InputNumber style={{ width: '100%' }} min={0} step={1} precision={3} autoFocus />
+        </Form.Item>
+        <Form.Item
+          label="Motivo"
+          name="reason"
+          rules={[{ required: true, min: 3, message: 'Contá por qué (al menos 3 letras)' }]}
+        >
+          <Input autoComplete="off" placeholder="Conteo, rotura, error de carga…" />
+        </Form.Item>
+        {withLots && (
+          <>
+            <Form.Item label="Lote" name="lotCode">
+              <Input autoComplete="off" />
+            </Form.Item>
+            <Form.Item label="Vence" name="expiresOn">
+              <Input type="date" />
+            </Form.Item>
+          </>
+        )}
       </Form>
     </Modal>
   );

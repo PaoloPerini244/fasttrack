@@ -9,8 +9,9 @@ test('la ruta de salud responde con la base conectada', async ({ request }) => {
 
 test('sin sesión, el panel manda al login (accesible en día y noche)', async ({ page }) => {
   await page.goto('/usuarios');
-  await expect(page).toHaveURL(/\/entrar$/);
-  await expect(page.getByText('Entrar al panel')).toBeVisible();
+  // Fuera de la demo, /entrar lleva directo al formulario de la cuenta.
+  await expect(page).toHaveURL(/\/entrar\/cuenta$/);
+  await expect(page.getByText('Entrar con tu cuenta')).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('img', { name: 'Modo noche' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
@@ -23,7 +24,7 @@ test('sin sesión, el panel manda al login (accesible en día y noche)', async (
 });
 
 test('una clave mala muestra el error sin entrar', async ({ page }) => {
-  await page.goto('/entrar');
+  await page.goto('/entrar/cuenta');
   await page.getByLabel('Mail').fill(OWNER.email);
   await page.getByLabel('Contraseña').fill('una clave equivocada');
   await page.getByRole('button', { name: 'Entrar' }).click();

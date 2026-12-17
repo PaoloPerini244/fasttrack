@@ -28,7 +28,9 @@ import {
   useReverseOperation,
   useTransfers,
 } from '../api/stock.js';
+import { SupplierDrafts } from './supplier-drafts.js';
 import {
+  AdjustModal,
   formatMoney,
   formatQty,
   LocationSelect,
@@ -46,6 +48,7 @@ interface Picked {
 export function StockPage() {
   const [tab, setTab] = useState('saldos');
   const [product, setProduct] = useState<Picked>();
+  const canReceive = useCan('stock.receive');
   return (
     <Flex vertical gap="middle">
       <Typography.Title level={2} style={{ margin: 0 }}>
@@ -73,6 +76,11 @@ export function StockPage() {
             children: <KardexTab product={product} onProduct={setProduct} />,
           },
           { key: 'transferencias', label: 'Transferencias', children: <TransfersTab /> },
+          {
+            key: 'recepciones',
+            label: 'Recepciones por revisar',
+            children: <SupplierDrafts canReceive={canReceive} />,
+          },
         ]}
       />
     </Flex>
@@ -85,6 +93,8 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
   const [onlyWithStock, setOnlyWithStock] = useState(true);
   const [page, setPage] = useState(1);
   const [moving, setMoving] = useState(false);
+  const [adjusting, setAdjusting] = useState<StockBalance>();
+  const canAdjust = useCan('stock.adjust');
   const canMove = [useCan('stock.receive'), useCan('stock.scan'), useCan('stock.adjust')].some(
     Boolean,
   );
@@ -159,14 +169,27 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
       title: 'Acciones',
       key: 'actions',
       render: (_, b) => (
-        <Button
-          type="link"
-          onClick={() => {
-            onKardex({ value: b.productId, label: `${b.productName} · ${b.sku}` });
-          }}
-        >
-          Kardex
-        </Button>
+        <Flex gap={0}>
+          <Button
+            type="link"
+            onClick={() => {
+              onKardex({ value: b.productId, label: `${b.productName} · ${b.sku}` });
+            }}
+          >
+            Kardex
+          </Button>
+          {canAdjust && (
+            <Button
+              type="link"
+              aria-label={`Ajustar stock de ${b.productName} en ${b.locationName}`}
+              onClick={() => {
+                setAdjusting(b);
+              }}
+            >
+              Ajustar stock
+            </Button>
+          )}
+        </Flex>
       ),
     },
   ];
@@ -235,6 +258,14 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
           onChange: setPage,
         }}
       />
+      {adjusting && (
+        <AdjustModal
+          balance={adjusting}
+          onClose={() => {
+            setAdjusting(undefined);
+          }}
+        />
+      )}
       {moving && (
         <MovementModal
           onClose={() => {
