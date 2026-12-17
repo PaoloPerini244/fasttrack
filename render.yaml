@@ -38,3 +38,14 @@ services:
         sync: false
       - key: BOT_MODEL
         value: gemini-3.5-flash-lite
+      # Mails con Resend (dominio fasttrack.paoloperini.dev). En la demo van todos a MAIL_DEMO_TO.
+      - key: MAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        value: Fasttrack <pedidos@fasttrack.paoloperini.dev>
+      - key: MAIL_DEMO_TO
+        sync: false
+      - key: MAIL_DEMO_DAILY_MAX
+        value: '20'

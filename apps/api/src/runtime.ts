@@ -2,6 +2,8 @@ import { PgBoss } from 'pg-boss';
 import type { Logger } from 'pino';
 import type { Config } from './config/env.js';
 import type { Db } from './db/index.js';
+import { createMailer } from './modules/mail/mailer.js';
+import { startMailJobs } from './modules/mail/queue.js';
 import { startOrderJobs } from './modules/orders/worker.js';
 import { startJobs } from './modules/reports/worker.js';
 
@@ -28,6 +30,11 @@ export async function startWorker(
   await boss.start();
   await startJobs(boss, db, logger);
   await startOrderJobs(boss, db, logger);
+  await startMailJobs(boss, db, createMailer(config, logger), {
+    config,
+    demoTenantSlug: config.DEMO_TENANT_SLUG,
+    logger,
+  });
   logger.info('Worker listo');
   return {
     boss,

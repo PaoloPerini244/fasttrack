@@ -1,9 +1,34 @@
 import { existsSync } from 'node:fs';
 import { z } from 'zod';
 
+/**
+ * Mails (Resend por HTTPS, como Waver). `console` solo los escribe en el log: local, tests y CI.
+ * En el negocio de la demo nunca salen al destinatario real: van a MAIL_DEMO_TO, con tope diario.
+ */
+const mailShape = {
+  MAIL_PROVIDER: z.enum(['resend', 'console']).default('console'),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  MAIL_FROM: z.string().min(3).default('Fasttrack <pedidos@fasttrack.paoloperini.dev>'),
+  MAIL_DEMO_TO: z.email().optional(),
+  MAIL_DEMO_DAILY_MAX: z.coerce.number().int().nonnegative().default(20),
+};
+
+function checkMail(
+  env: { MAIL_PROVIDER: 'resend' | 'console'; RESEND_API_KEY?: string | undefined },
+  ctx: z.RefinementCtx,
+): void {
+  if (env.MAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+    ctx.addIssue({ code: 'custom', path: ['RESEND_API_KEY'], message: 'resend la necesita' });
+  }
+}
+
+const mailSchema = z.object(mailShape).superRefine(checkMail);
+export type MailConfig = z.infer<typeof mailSchema>;
+
 /** Un secreto por propósito: la API usa DATABASE_URL (rol sin dueño); las migraciones, DATABASE_URL_OWNER. */
 const envSchema = z
   .object({
+    ...mailShape,
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     /** Dirección pública de la API: emisor de OAuth y URL del servidor MCP (`<url>/mcp`). */
@@ -34,6 +59,7 @@ const envSchema = z
     RENDER_GIT_COMMIT: z.string().min(1).optional(),
   })
   .superRefine((env, ctx) => {
+    checkMail(env, ctx);
     if (env.NODE_ENV === 'production' && env.BOT_FAKE_LLM) {
       ctx.addIssue({ code: 'custom', path: ['BOT_FAKE_LLM'], message: 'no va en producción' });
     }
@@ -59,6 +85,13 @@ export function loadDotenv(): void {
 
 export function parseConfig(env: NodeJS.ProcessEnv): Config {
   const result = envSchema.safeParse(env);
+  if (!result.success) throw new Error(`Configuración inválida: ${format(result.error)}`);
+  return result.data;
+}
+
+/** Solo lo de mails (el script `mail:test` no necesita la base). */
+export function parseMailConfig(env: NodeJS.ProcessEnv): MailConfig {
+  const result = mailSchema.safeParse(env);
   if (!result.success) throw new Error(`Configuración inválida: ${format(result.error)}`);
   return result.data;
 }

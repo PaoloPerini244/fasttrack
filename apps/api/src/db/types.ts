@@ -639,7 +639,27 @@ export interface DemoInvitesTable {
   created_at: CreatedAt;
 }
 
+export type MailStatus = 'queued' | 'sent' | 'blocked' | 'failed';
+
+export interface MailDeliveriesTable {
+  id: Generated<string>;
+  tenant_id: string;
+  kind: string;
+  to_address: string;
+  subject: string;
+  html: string;
+  text_body: string;
+  status: Generated<MailStatus>;
+  sent_to: string | null;
+  attempts: Generated<number>;
+  provider_id: string | null;
+  last_error: string | null;
+  created_at: CreatedAt;
+  sent_at: Date | null;
+}
+
 export interface Database {
+  mail_deliveries: MailDeliveriesTable;
   demo_invites: DemoInvitesTable;
   tenants: TenantsTable;
   branches: BranchesTable;

@@ -19,7 +19,8 @@
     "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts",
     "bot:eval": "tsx src/scripts/bot-eval.ts",
     "demo:stock": "tsx src/scripts/stock-demo.ts",
-    "demo:invite": "tsx src/scripts/demo-invite.ts"
+    "demo:invite": "tsx src/scripts/demo-invite.ts",
+    "mail:test": "tsx src/scripts/mail-test.ts"
   },
   "dependencies": {
     "@fasttrack/shared": "workspace:*",
