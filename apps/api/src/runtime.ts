@@ -5,6 +5,7 @@ import type { Db } from './db/index.js';
 import { createMailer } from './modules/mail/mailer.js';
 import { startMailJobs } from './modules/mail/queue.js';
 import { startOrderJobs } from './modules/orders/worker.js';
+import { startReplenishmentJobs } from './modules/replenishment/worker.js';
 import { startJobs } from './modules/reports/worker.js';
 
 /**
@@ -35,6 +36,7 @@ export async function startWorker(
     demoTenantSlug: config.DEMO_TENANT_SLUG,
     logger,
   });
+  await startReplenishmentJobs(boss, db, logger);
   logger.info('Worker listo');
   return {
     boss,

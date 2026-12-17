@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import {
   DEMO_ACCESS_PATH,
   DEMO_BUSINESS_VIEW_PATH,
@@ -25,6 +26,7 @@ import { mcpRoutes } from '../modules/mcp/server.js';
 import { reservationRoutes } from '../modules/orders/reservation-routes.js';
 import { orderRoutes } from '../modules/orders/routes.js';
 import { purchaseRoutes } from '../modules/purchases/routes.js';
+import { replenishmentRoutes } from '../modules/replenishment/routes.js';
 import { reportRoutes } from '../modules/reports/routes.js';
 import { userRoutes } from '../modules/users/routes.js';
 import { AppError, errorHandler, notFound } from './errors.js';
@@ -51,6 +53,8 @@ export interface AppDeps {
   demoTenantSlug?: string;
   /** Mail del usuario de solo lectura de la demo pública. */
   demoViewerEmail?: string;
+  /** Corrida de la reposición (solo con el worker en este proceso): POST /internal/replenishment/run. */
+  runReplenishment?: (force: boolean) => Promise<unknown>;
   /** Commit desplegado, para /health. */
   version?: string;
 }
@@ -73,6 +77,7 @@ export function createApp({
   demoViewerEmail,
   demoChat: demoChatDeps,
   demoTenantSlug,
+  runReplenishment: runReplenishmentNow,
   version,
 }: AppDeps): Express {
   const app = express();
@@ -148,6 +153,14 @@ export function createApp({
   app.use('/v1/reports', reportRoutes(db));
   app.use('/v1/orders', orderRoutes(db));
   app.use('/v1/reservations', reservationRoutes(db));
+  app.use('/v1/replenishment', replenishmentRoutes(db));
+  // Correr la reposición a mano: solo detrás del Worker (el secreto ya se exigió arriba).
+  if (internalSecret && runReplenishmentNow) {
+    app.post('/internal/replenishment/run', async (req, res) => {
+      const { force } = z.object({ force: z.boolean().default(false) }).parse(req.body ?? {});
+      res.json({ results: await runReplenishmentNow(force) });
+    });
+  }
 
   app.use(notFound);
   app.use(errorHandler);

@@ -4,6 +4,8 @@ import type { ColumnType, Generated } from 'kysely';
 type CreatedAt = ColumnType<Date, never, never>;
 type UpdatedAt = ColumnType<Date, never, Date>;
 
+export type ReplenishmentFrequency = 'daily' | 'weekly' | 'monthly';
+
 export interface TenantsTable {
   id: Generated<string>;
   name: string;
@@ -20,6 +22,12 @@ export interface TenantsTable {
   payment_hold_minutes: Generated<number>;
   max_open_reservations: Generated<number>;
   alerts_checked_at: Date | null;
+  replenishment_enabled: Generated<boolean>;
+  replenishment_frequency: Generated<ReplenishmentFrequency>;
+  replenishment_weekday: Generated<number>;
+  replenishment_monthday: Generated<number>;
+  replenishment_hour: Generated<number>;
+  replenishment_last_run_at: Date | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
 }
@@ -316,8 +324,23 @@ export interface PurchaseOrdersTable {
   status: ColumnType<PurchaseStatus, PurchaseStatus | undefined, PurchaseStatus>;
   notes: string | null;
   created_by: string | null;
+  source: Generated<'manual' | 'auto'>;
+  sent_at: Date | null;
+  mail_delivery_id: string | null;
   created_at: CreatedAt;
   updated_at: UpdatedAt;
+}
+
+export interface ReplenishmentItemsTable {
+  id: Generated<string>;
+  tenant_id: string;
+  branch_id: string;
+  product_id: string;
+  supplier_id: string | null;
+  first_seen_at: Generated<Date>;
+  last_seen_at: Generated<Date>;
+  excluded_at: Date | null;
+  excluded_by: string | null;
 }
 
 export interface PurchaseOrderLinesTable {
@@ -660,6 +683,7 @@ export interface MailDeliveriesTable {
 
 export interface Database {
   mail_deliveries: MailDeliveriesTable;
+  replenishment_items: ReplenishmentItemsTable;
   demo_invites: DemoInvitesTable;
   tenants: TenantsTable;
   branches: BranchesTable;

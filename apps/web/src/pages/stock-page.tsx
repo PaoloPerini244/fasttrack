@@ -28,7 +28,6 @@ import {
   useReverseOperation,
   useTransfers,
 } from '../api/stock.js';
-import { SupplierDrafts } from './supplier-drafts.js';
 import {
   AdjustModal,
   formatMoney,
@@ -48,7 +47,6 @@ interface Picked {
 export function StockPage() {
   const [tab, setTab] = useState('saldos');
   const [product, setProduct] = useState<Picked>();
-  const canReceive = useCan('stock.receive');
   return (
     <Flex vertical gap="middle">
       <Typography.Title level={2} style={{ margin: 0 }}>
@@ -76,11 +74,6 @@ export function StockPage() {
             children: <KardexTab product={product} onProduct={setProduct} />,
           },
           { key: 'transferencias', label: 'Transferencias', children: <TransfersTab /> },
-          {
-            key: 'recepciones',
-            label: 'Recepciones por revisar',
-            children: <SupplierDrafts canReceive={canReceive} />,
-          },
         ]}
       />
     </Flex>

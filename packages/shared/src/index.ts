@@ -10,3 +10,4 @@ export * from './reports.ts';
 export * from './orders.ts';
 export * from './demo-chat.ts';
 export * from './reservations.ts';
+export * from './replenishment.ts';

@@ -4,6 +4,7 @@ import { createApp } from './http/app.js';
 import { createFakeLlm } from './modules/bot/fake-llm.js';
 import { createGeminiLlm } from './modules/bot/gemini-llm.js';
 import { createLogger } from './logger.js';
+import { runReplenishment } from './modules/replenishment/service.js';
 import { startWorker } from './runtime.js';
 
 loadDotenv();
@@ -37,6 +38,9 @@ const server = createApp({
   ...(config.INTERNAL_SECRET ? { internalSecret: config.INTERNAL_SECRET } : {}),
   ...(demoChat ? { demoChat } : {}),
   demoTenantSlug: config.DEMO_TENANT_SLUG,
+  ...(worker
+    ? { runReplenishment: (force: boolean) => runReplenishment(db, worker.boss, logger, { force }) }
+    : {}),
   ...(config.DEMO_VIEWER_EMAIL ? { demoViewerEmail: config.DEMO_VIEWER_EMAIL } : {}),
   ...(config.RENDER_GIT_COMMIT ? { version: config.RENDER_GIT_COMMIT } : {}),
 }).listen(config.PORT, () => {

@@ -11,6 +11,7 @@ import { HomePage } from './pages/home-page.js';
 import { AccountLoginPage, LoginPage } from './pages/login-page.js';
 import { SignupPage } from './pages/signup-page.js';
 import { OrdersPage } from './pages/orders-page.js';
+import { ReplenishmentPage } from './pages/replenishment-page.js';
 import { ReservationsPage } from './pages/reservations-page.js';
 import { StockPage } from './pages/stock-page.js';
 import { ForbiddenPage, NotFoundPage } from './pages/status-pages.js';
@@ -64,6 +65,14 @@ export const router = createBrowserRouter([
         element: (
           <Guard permission="stock.read">
             <StockPage />
+          </Guard>
+        ),
+      },
+      {
+        path: 'reposicion',
+        element: (
+          <Guard permission="stock.read">
+            <ReplenishmentPage />
           </Guard>
         ),
       },
