@@ -121,6 +121,7 @@ function SettingsForm({ settings }: { settings: ReplenishmentSettings }) {
       <Flex vertical gap={12}>
         <Flex gap={12} wrap align="center">
           <Switch
+            aria-label="Pedidos automáticos"
             checked={draft.enabled}
             disabled={!canManage}
             onChange={(enabled) => {

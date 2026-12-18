@@ -13,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { ScrollRegion } from '../components/scroll-region.js';
 import { Handoff } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
@@ -179,85 +180,88 @@ function DashboardBody({ data }: { data: Dashboard }) {
       </Row>
 
       <Card title="Bajo mínimo y sugerencia de compra">
-        <Table
-          size="small"
-          rowKey={(r) => `${r.branchId}-${r.productId}`}
-          dataSource={data.belowMin}
-          pagination={false}
-          scroll={{ x: 720 }}
-          locale={{ emptyText: 'Nada bajo el mínimo' }}
-          columns={[
-            { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
-            { title: 'Sucursal', dataIndex: 'branchName' },
-            { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
-            { title: 'Mínimo', dataIndex: 'minStock', align: 'right', render: formatQty },
-            { title: 'Pedido', dataIndex: 'onOrder', align: 'right', render: formatQty },
-            {
-              title: 'Sugerido',
-              dataIndex: 'suggested',
-              align: 'right',
-              render: (v: string) => <Typography.Text strong>{formatQty(v)}</Typography.Text>,
-            },
-          ]}
-        />
+        <ScrollRegion label="Bajo mínimo y sugerencia de compra" minWidth={720}>
+          <Table
+            size="small"
+            rowKey={(r) => `${r.branchId}-${r.productId}`}
+            dataSource={data.belowMin}
+            pagination={false}
+            locale={{ emptyText: 'Nada bajo el mínimo' }}
+            columns={[
+              { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
+              { title: 'Sucursal', dataIndex: 'branchName' },
+              { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
+              { title: 'Mínimo', dataIndex: 'minStock', align: 'right', render: formatQty },
+              { title: 'Pedido', dataIndex: 'onOrder', align: 'right', render: formatQty },
+              {
+                title: 'Sugerido',
+                dataIndex: 'suggested',
+                align: 'right',
+                render: (v: string) => <Typography.Text strong>{formatQty(v)}</Typography.Text>,
+              },
+            ]}
+          />
+        </ScrollRegion>
       </Card>
 
       <Card title="Próximos a vencer">
-        <Table
-          size="small"
-          rowKey="lotId"
-          dataSource={data.expiring}
-          pagination={false}
-          scroll={{ x: 720 }}
-          locale={{ emptyText: 'Ningún lote vence en los próximos días' }}
-          columns={[
-            { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
-            { title: 'Lote', dataIndex: 'code' },
-            { title: 'Sucursal', dataIndex: 'branchName' },
-            {
-              title: 'Vence',
-              dataIndex: 'expiresOn',
-              render: (v: string, r) => (
-                <Flex gap="small" align="center">
-                  {dayjs(v).format('DD/MM/YYYY')}
-                  <Tag color={r.daysLeft < 0 ? 'error' : r.daysLeft <= 7 ? 'warning' : 'default'}>
-                    {r.daysLeft < 0 ? 'Vencido' : r.daysLeft === 0 ? 'Hoy' : `${r.daysLeft} días`}
-                  </Tag>
-                </Flex>
-              ),
-            },
-            { title: 'Cantidad', dataIndex: 'onHand', align: 'right', render: formatQty },
-            { title: 'Valor', dataIndex: 'value', align: 'right', render: formatMoney },
-          ]}
-        />
+        <ScrollRegion label="Próximos a vencer" minWidth={720}>
+          <Table
+            size="small"
+            rowKey="lotId"
+            dataSource={data.expiring}
+            pagination={false}
+            locale={{ emptyText: 'Ningún lote vence en los próximos días' }}
+            columns={[
+              { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
+              { title: 'Lote', dataIndex: 'code' },
+              { title: 'Sucursal', dataIndex: 'branchName' },
+              {
+                title: 'Vence',
+                dataIndex: 'expiresOn',
+                render: (v: string, r) => (
+                  <Flex gap="small" align="center">
+                    {dayjs(v).format('DD/MM/YYYY')}
+                    <Tag color={r.daysLeft < 0 ? 'error' : r.daysLeft <= 7 ? 'warning' : 'default'}>
+                      {r.daysLeft < 0 ? 'Vencido' : r.daysLeft === 0 ? 'Hoy' : `${r.daysLeft} días`}
+                    </Tag>
+                  </Flex>
+                ),
+              },
+              { title: 'Cantidad', dataIndex: 'onHand', align: 'right', render: formatQty },
+              { title: 'Valor', dataIndex: 'value', align: 'right', render: formatMoney },
+            ]}
+          />
+        </ScrollRegion>
       </Card>
 
       <Card title={`Rotación: más vendidos en ${data.days} días`}>
-        <Table
-          size="small"
-          rowKey="productId"
-          dataSource={data.rotation}
-          pagination={false}
-          scroll={{ x: 640 }}
-          locale={{ emptyText: 'Sin ventas en el período' }}
-          columns={[
-            { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
-            { title: 'Vendido', dataIndex: 'sold', align: 'right', render: formatQty },
-            { title: 'Por día', dataIndex: 'avgDaily', align: 'right', render: formatQty },
-            { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
-            {
-              title: 'Cobertura',
-              dataIndex: 'coverageDays',
-              align: 'right',
-              render: (v: string | null) =>
-                v === null ? (
-                  '—'
-                ) : (
-                  <Tag color={Number(v) < 7 ? 'warning' : 'default'}>{formatQty(v)} días</Tag>
-                ),
-            },
-          ]}
-        />
+        <ScrollRegion label="Rotación" minWidth={640}>
+          <Table
+            size="small"
+            rowKey="productId"
+            dataSource={data.rotation}
+            pagination={false}
+            locale={{ emptyText: 'Sin ventas en el período' }}
+            columns={[
+              { title: 'Producto', render: (_, r) => `${r.productName} (${r.sku})` },
+              { title: 'Vendido', dataIndex: 'sold', align: 'right', render: formatQty },
+              { title: 'Por día', dataIndex: 'avgDaily', align: 'right', render: formatQty },
+              { title: 'Disponible', dataIndex: 'available', align: 'right', render: formatQty },
+              {
+                title: 'Cobertura',
+                dataIndex: 'coverageDays',
+                align: 'right',
+                render: (v: string | null) =>
+                  v === null ? (
+                    '—'
+                  ) : (
+                    <Tag color={Number(v) < 7 ? 'warning' : 'default'}>{formatQty(v)} días</Tag>
+                  ),
+              },
+            ]}
+          />
+        </ScrollRegion>
       </Card>
     </>
   );

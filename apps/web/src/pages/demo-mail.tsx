@@ -1,5 +1,5 @@
 import { demoMailRequestSchema } from '@fasttrack/shared';
-import { Alert, App, Button, Card, Flex, Input, Result, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Input, Layout, Result, Typography } from 'antd';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { errorMessage } from '../api/client.js';
@@ -132,6 +132,9 @@ export function DemoMailCard() {
 }
 
 /** `/baja?token=…`: el enlace «Dejar de recibir» de los mails de la demo. */
+// Página suelta (fuera del shell): el fondo del Layout sigue el tema claro u oscuro.
+const PAGE = { minHeight: '100vh', justifyContent: 'center' } as const;
+
 export function UnsubscribePage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -141,42 +144,46 @@ export function UnsubscribePage() {
   if (unsubscribe.isSuccess) {
     writeSaved(null);
     return (
-      <Result
-        className="craft-msg-in"
-        status="success"
-        title="Listo"
-        subTitle="No te llegan más mails de la demo de Fasttrack."
-        extra={
-          <Button type="primary" onClick={() => void navigate('/entrar')}>
-            Ir a Fasttrack
-          </Button>
-        }
-      />
+      <Layout style={PAGE}>
+        <Result
+          className="craft-msg-in"
+          status="success"
+          title="Listo"
+          subTitle="No te llegan más mails de la demo de Fasttrack."
+          extra={
+            <Button type="primary" onClick={() => void navigate('/entrar')}>
+              Ir a Fasttrack
+            </Button>
+          }
+        />
+      </Layout>
     );
   }
   return (
-    <Result
-      status="info"
-      title="Dejar de recibir mails de la demo"
-      subTitle="Dejás de recibir los pedidos de reposición de la demo de Fasttrack."
-      extra={
-        <Flex vertical gap={12} align="center">
-          {unsubscribe.isError && (
-            <Alert type="error" showIcon title={errorMessage(unsubscribe.error)} />
-          )}
-          <ProgressButton
-            type="primary"
-            danger
-            disabled={token.length < 10}
-            busy={unsubscribe.isPending}
-            onClick={() => {
-              unsubscribe.mutate(token);
-            }}
-          >
-            Dejar de recibir
-          </ProgressButton>
-        </Flex>
-      }
-    />
+    <Layout style={PAGE}>
+      <Result
+        status="info"
+        title="Dejar de recibir mails de la demo"
+        subTitle="Dejás de recibir los pedidos de reposición de la demo de Fasttrack."
+        extra={
+          <Flex vertical gap={12} align="center">
+            {unsubscribe.isError && (
+              <Alert type="error" showIcon title={errorMessage(unsubscribe.error)} />
+            )}
+            <ProgressButton
+              type="primary"
+              danger
+              disabled={token.length < 10}
+              busy={unsubscribe.isPending}
+              onClick={() => {
+                unsubscribe.mutate(token);
+              }}
+            >
+              Dejar de recibir
+            </ProgressButton>
+          </Flex>
+        }
+      />
+    </Layout>
   );
 }
