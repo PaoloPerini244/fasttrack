@@ -16,6 +16,8 @@ Sistema de **stock para tiendas e hipermercados** con un **bot de pedidos por ch
 
 ## Qué hace
 
+- **Reposición automática por mail**: lo que se agota o queda bajo el mínimo se anota solo y, con la frecuencia que elige el dueño (diaria, semanal o mensual, con día y hora), sale **un mail por proveedor** con todo lo acumulado y su orden de compra. En el panel se ve qué se pidió, cuándo y a quién.
+- **Catálogo con stock en vivo**: el disponible de cada producto sale de los movimientos y marca «Sin stock» o «Bajo mínimo» solo, sin cargarlo a mano; cada producto tiene su proveedor principal y sus mínimos por sucursal.
 - **Panel de stock**: catálogo, ingresos, egresos, transferencias entre sucursales, ajustes, inventarios por conteo, lotes con vencimiento (FEFO) y escaneo con lector o con la cámara del celular. Libro de movimientos inmutable con costo promedio ponderado.
 - **Bot de pedidos con IA** («Probá el bot», en la web): el cliente pregunta por productos, arma el pedido, elige retiro o envío y confirma con un botón. Precios y stock salen siempre de la base, nunca del modelo.
 - **Pago por transferencia confirmado por una persona**: el dueño marca el pedido como pagado en el panel; el stock se descuenta al entregar y cada paso queda en el historial del pedido.
@@ -26,6 +28,8 @@ Sistema de **stock para tiendas e hipermercados** con un **bot de pedidos por ch
 ## Demo
 
 En <https://fasttrack.paoloperini.dev>, con el botón **«Ver la demo (solo lectura)»**: catálogo, stock y los pedidos que llegan por el chat, sin poder cambiar nada. Los datos se reinician todos los días a las 6 (hora argentina).
+
+**Probá la reposición con tu mail:** en la demo, la pantalla **Reposición** tiene la tarjeta **«Probalo con tu mail»**: poné tu dirección y te llega ya el pedido que saldría a los proveedores, completo. Mientras estés anotado, los pedidos automáticos de la demo también te llegan a vos; **«Eliminar mi mail»** (o el enlace del mail) te da de baja.
 
 **Probá el bot** en <https://fasttrack.paoloperini.dev/probar>: una vista doble con el chat del cliente a la izquierda y el sistema del negocio a la derecha. Abrí **«Ver catálogo»** (productos y precios, sin stock), tocá **«Pedir»** o escribile al bot («quiero 2 Coca-Cola de 2,25 para Palermo»), confirmá con el botón y mirá cómo la reserva y el stock reservado aparecen al lado en tiempo real. Tiene topes por sesión, por IP y un gasto diario máximo en la IA.
 
@@ -41,6 +45,7 @@ En el plan gratis la API duerme fuera del horario de la demo (8 a 21, hora argen
 | ------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Frontend      | React 19 + Vite + TypeScript, Ant Design 6, TanStack Query                                                        |
 | Backend       | Node.js 24 + Express 5 + TypeScript (monolito modular), pg-boss                                                   |
+| Mails         | Resend (REST, sin SDK), con cola y reintentos en pg-boss                                                          |
 | IA            | Gemini 3.5 Flash-Lite (REST, sin SDK) detrás de una interfaz propia, con herramientas y salidas validadas con Zod |
 | Base de datos | PostgreSQL 17 en Neon, con Kysely y sus migraciones                                                               |
 | Validación    | Zod, con esquemas compartidos entre front y back (`packages/shared`)                                              |
@@ -65,11 +70,13 @@ flowchart LR
   W -- INTERNAL_SECRET --> A[API Express + worker<br/>Render]
   A --> DB[(Postgres en Neon<br/>datos + cola pg-boss)]
   A --> C[API de Gemini]
+  A --> R[Resend<br/>mails a proveedores]
 ```
 
 - **La IA no inventa precios ni stock.** El bot es un flujo con herramientas que consultan la base; confirmar un pedido exige tocar un botón, no basta con que el modelo lo diga.
 - **Stock como libro de movimientos inmutable** más saldos, con costo promedio ponderado, FEFO para lotes y reservas que vencen solas.
 - **Multi-negocio desde la base**: `tenant_id` en todas las tablas y el chat público atiende al negocio de la demo (`DEMO_TENANT_SLUG`).
+- **Mails que no se pierden ni se duplican**: cada mail se anota y se encola en la misma transacción que lo origina (si se revierte, no sale), con reintentos y clave de idempotencia. En la demo nunca llegan a un proveedor real: van al visitante que se anotó o a una casilla propia, con tope diario.
 - **Sin servicios extra**: la cola es pg-boss sobre Postgres (sin Redis) y los reportes usan tablas resumen (sin data warehouse).
 - **La API solo atiende a través de Cloudflare.** Todo salvo `/health` exige un secreto compartido que solo tiene el Worker.
 - **La demo no se puede romper.** El usuario visitante tiene rol de solo lectura, y la base de la demo es una branch de Neon que se rehace desde la base limpia cada día y en cada deploy.
