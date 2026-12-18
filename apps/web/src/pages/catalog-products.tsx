@@ -28,7 +28,7 @@ import {
   Typography,
   Upload,
 } from 'antd';
-import { confirmHold, progressFooter } from '../craft/index.js';
+import { confirmHold, Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -152,75 +152,83 @@ export function ProductsTab() {
         <Typography.Text type="secondary">Encontrado por código exacto</Typography.Text>
       )}
       {products.isError && <Alert type="error" showIcon title={errorMessage(products.error)} />}
-      <Table<CatalogProduct>
-        rowKey="id"
-        loading={products.isFetching}
-        dataSource={products.data?.items}
-        scroll={{ x: 900 }}
-        pagination={{
-          current: query.page ?? 1,
-          pageSize: query.pageSize ?? 20,
-          total: products.data?.total ?? 0,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} productos`,
-        }}
-        onChange={(p) => {
-          setQuery((q) => ({ ...q, page: p.current ?? 1, pageSize: p.pageSize ?? 20 }));
-        }}
-        columns={[
-          { title: 'SKU', dataIndex: 'sku', width: 120 },
-          {
-            title: 'Nombre',
-            dataIndex: 'name',
-            render: (name: string, p) => (
-              <Button
-                type="link"
-                style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }}
-                onClick={() => {
-                  setOpen(p.id);
-                }}
-              >
-                {name}
-              </Button>
-            ),
-          },
-          { title: 'Categoría', dataIndex: 'categoryName', render: (c: string | null) => c ?? '—' },
-          { title: 'Marca', dataIndex: 'brandName', render: (b: string | null) => b ?? '—' },
-          {
-            title: 'Unidad',
-            dataIndex: 'unit',
-            render: (u: Product['unit'], p) => (
-              <>
-                {PRODUCT_UNIT_LABELS[u]}
-                {p.isWeighable && <Tag style={{ marginInlineStart: 8 }}>Pesable · PLU {p.plu}</Tag>}
-              </>
-            ),
-          },
-          {
-            title: 'Precio',
-            dataIndex: 'price',
-            align: 'end',
-            render: (n: number | null) => formatMoney(n),
-          },
-          {
-            title: 'Disponible',
-            dataIndex: 'available',
-            align: 'end',
-            render: (n: number, p) => availableCell(n, p.stockStatus),
-          },
-          {
-            title: 'Códigos',
-            dataIndex: 'barcodes',
-            render: (codes: string[]) =>
-              codes.length === 0
-                ? '—'
-                : codes.length === 1
-                  ? codes[0]
-                  : `${codes[0]} +${codes.length - 1}`,
-          },
-          { title: 'Estado', dataIndex: 'isActive', render: activeTag },
-        ]}
-      />
+      <Handoff loading={products.isPending} skeleton={<TableSkeleton />}>
+        <Table<CatalogProduct>
+          rowKey="id"
+          loading={products.isFetching}
+          dataSource={products.data?.items}
+          scroll={{ x: 900 }}
+          pagination={{
+            current: query.page ?? 1,
+            pageSize: query.pageSize ?? 20,
+            total: products.data?.total ?? 0,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} productos`,
+          }}
+          onChange={(p) => {
+            setQuery((q) => ({ ...q, page: p.current ?? 1, pageSize: p.pageSize ?? 20 }));
+          }}
+          columns={[
+            { title: 'SKU', dataIndex: 'sku', width: 120 },
+            {
+              title: 'Nombre',
+              dataIndex: 'name',
+              render: (name: string, p) => (
+                <Button
+                  type="link"
+                  style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }}
+                  onClick={() => {
+                    setOpen(p.id);
+                  }}
+                >
+                  {name}
+                </Button>
+              ),
+            },
+            {
+              title: 'Categoría',
+              dataIndex: 'categoryName',
+              render: (c: string | null) => c ?? '—',
+            },
+            { title: 'Marca', dataIndex: 'brandName', render: (b: string | null) => b ?? '—' },
+            {
+              title: 'Unidad',
+              dataIndex: 'unit',
+              render: (u: Product['unit'], p) => (
+                <>
+                  {PRODUCT_UNIT_LABELS[u]}
+                  {p.isWeighable && (
+                    <Tag style={{ marginInlineStart: 8 }}>Pesable · PLU {p.plu}</Tag>
+                  )}
+                </>
+              ),
+            },
+            {
+              title: 'Precio',
+              dataIndex: 'price',
+              align: 'end',
+              render: (n: number | null) => formatMoney(n),
+            },
+            {
+              title: 'Disponible',
+              dataIndex: 'available',
+              align: 'end',
+              render: (n: number, p) => availableCell(n, p.stockStatus),
+            },
+            {
+              title: 'Códigos',
+              dataIndex: 'barcodes',
+              render: (codes: string[]) =>
+                codes.length === 0
+                  ? '—'
+                  : codes.length === 1
+                    ? codes[0]
+                    : `${codes[0]} +${codes.length - 1}`,
+            },
+            { title: 'Estado', dataIndex: 'isActive', render: activeTag },
+          ]}
+        />
+      </Handoff>
       {open && (
         <ProductDrawer
           productId={open === 'new' ? null : open}

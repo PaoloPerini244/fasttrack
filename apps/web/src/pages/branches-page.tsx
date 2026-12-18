@@ -20,7 +20,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { progressFooter } from '../craft/index.js';
+import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
 import { useState } from 'react';
 import { useBranches, useLocations, useSaveBranch, useSaveLocation } from '../api/admin.js';
 import { useCan } from '../api/auth.js';
@@ -52,39 +52,40 @@ export function BranchesPage() {
           </Button>
         )}
       </Flex>
-      <Table<Branch>
-        rowKey="id"
-        loading={branches.isPending}
-        dataSource={branches.data}
-        pagination={false}
-        scroll={{ x: 560 }}
-        expandable={{ expandedRowRender: (b) => <Locations branch={b} canManage={canManage} /> }}
-        columns={[
-          { title: 'Código', dataIndex: 'code' },
-          { title: 'Nombre', dataIndex: 'name' },
-          { title: 'Dirección', dataIndex: 'address', render: (a: string | null) => a ?? '—' },
-          { title: 'Estado', dataIndex: 'isActive', render: activeTag },
-          ...(canManage
-            ? [
-                {
-                  title: 'Acciones',
-                  key: 'acciones',
-                  render: (_: unknown, b: Branch) => (
-                    <Button
-                      size="small"
-                      aria-label={`Editar ${b.name}`}
-                      onClick={() => {
-                        setEditing(b);
-                      }}
-                    >
-                      Editar
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <Handoff loading={branches.isPending} skeleton={<TableSkeleton />}>
+        <Table<Branch>
+          rowKey="id"
+          dataSource={branches.data}
+          pagination={false}
+          scroll={{ x: 560 }}
+          expandable={{ expandedRowRender: (b) => <Locations branch={b} canManage={canManage} /> }}
+          columns={[
+            { title: 'Código', dataIndex: 'code' },
+            { title: 'Nombre', dataIndex: 'name' },
+            { title: 'Dirección', dataIndex: 'address', render: (a: string | null) => a ?? '—' },
+            { title: 'Estado', dataIndex: 'isActive', render: activeTag },
+            ...(canManage
+              ? [
+                  {
+                    title: 'Acciones',
+                    key: 'acciones',
+                    render: (_: unknown, b: Branch) => (
+                      <Button
+                        size="small"
+                        aria-label={`Editar ${b.name}`}
+                        onClick={() => {
+                          setEditing(b);
+                        }}
+                      >
+                        Editar
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Handoff>
       {editing && (
         <BranchModal
           branch={editing === 'new' ? null : editing}
@@ -116,42 +117,43 @@ function Locations({ branch, canManage }: { branch: Branch; canManage: boolean }
           </Button>
         )}
       </Flex>
-      <Table<Location>
-        rowKey="id"
-        size="small"
-        loading={locations.isPending}
-        dataSource={locations.data}
-        pagination={false}
-        columns={[
-          { title: 'Código', dataIndex: 'code' },
-          { title: 'Nombre', dataIndex: 'name' },
-          {
-            title: 'Tipo',
-            dataIndex: 'kind',
-            render: (k: Location['kind']) => LOCATION_KIND_LABELS[k],
-          },
-          { title: 'Estado', dataIndex: 'isActive', render: activeTag },
-          ...(canManage
-            ? [
-                {
-                  title: 'Acciones',
-                  key: 'acciones',
-                  render: (_: unknown, l: Location) => (
-                    <Button
-                      size="small"
-                      aria-label={`Editar ${l.name}`}
-                      onClick={() => {
-                        setEditing(l);
-                      }}
-                    >
-                      Editar
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <Handoff loading={locations.isPending} skeleton={<TableSkeleton />}>
+        <Table<Location>
+          rowKey="id"
+          size="small"
+          dataSource={locations.data}
+          pagination={false}
+          columns={[
+            { title: 'Código', dataIndex: 'code' },
+            { title: 'Nombre', dataIndex: 'name' },
+            {
+              title: 'Tipo',
+              dataIndex: 'kind',
+              render: (k: Location['kind']) => LOCATION_KIND_LABELS[k],
+            },
+            { title: 'Estado', dataIndex: 'isActive', render: activeTag },
+            ...(canManage
+              ? [
+                  {
+                    title: 'Acciones',
+                    key: 'acciones',
+                    render: (_: unknown, l: Location) => (
+                      <Button
+                        size="small"
+                        aria-label={`Editar ${l.name}`}
+                        onClick={() => {
+                          setEditing(l);
+                        }}
+                      >
+                        Editar
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Handoff>
       {editing && (
         <LocationModal
           branchId={branch.id}

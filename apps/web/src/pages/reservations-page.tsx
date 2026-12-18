@@ -21,7 +21,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { progressFooter } from '../craft/index.js';
+import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -137,58 +137,59 @@ export function ReservationsPage() {
           </Tag>
         </Flex>
       )}
-      <Table<Reservation>
-        rowKey="id"
-        loading={list.isLoading}
-        dataSource={rows}
-        scroll={{ x: 720 }}
-        locale={{
-          emptyText: (
-            <Empty
-              description={view === 'expired' ? 'No hay reservas vencidas' : 'No hay reservas'}
-            />
-          ),
-        }}
-        onRow={(r) => ({
-          onClick: () => {
-            setOpenId(r.id);
-          },
-          style: { cursor: 'pointer' },
-        })}
-        columns={[
-          { title: 'Reserva', dataIndex: 'number', render: (n: number) => `#${n}` },
-          { title: 'Día', dataIndex: 'scheduledFor', render: day },
-          {
-            title: view === 'expired' ? 'Venció' : 'Vence',
-            key: 'until',
-            render: (_, r) =>
-              view === 'expired' ? (
-                dayjs(r.closedAt ?? r.reservedUntil).format('DD/MM HH:mm')
-              ) : r.reservedUntil ? (
-                <Typography.Text {...(isUrgent(r.reservedUntil, now) ? { type: 'danger' } : {})}>
-                  {expiresIn(r.reservedUntil, now)}
-                </Typography.Text>
-              ) : (
-                <Typography.Text type="secondary">{statusLabel(r.status)}</Typography.Text>
-              ),
-          },
-          {
-            title: 'Cliente',
-            key: 'customer',
-            render: (_, r) => (
-              <Flex vertical>
-                <span>{r.customerName ?? 'Sin nombre'}</span>
-              </Flex>
+      <Handoff loading={list.isLoading} skeleton={<TableSkeleton />}>
+        <Table<Reservation>
+          rowKey="id"
+          dataSource={rows}
+          scroll={{ x: 720 }}
+          locale={{
+            emptyText: (
+              <Empty
+                description={view === 'expired' ? 'No hay reservas vencidas' : 'No hay reservas'}
+              />
             ),
-          },
-          {
-            title: 'Productos',
-            key: 'lines',
-            render: (_, r) => r.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
-          },
-          { title: 'Total', dataIndex: 'total', align: 'right', render: money },
-        ]}
-      />
+          }}
+          onRow={(r) => ({
+            onClick: () => {
+              setOpenId(r.id);
+            },
+            style: { cursor: 'pointer' },
+          })}
+          columns={[
+            { title: 'Reserva', dataIndex: 'number', render: (n: number) => `#${n}` },
+            { title: 'Día', dataIndex: 'scheduledFor', render: day },
+            {
+              title: view === 'expired' ? 'Venció' : 'Vence',
+              key: 'until',
+              render: (_, r) =>
+                view === 'expired' ? (
+                  dayjs(r.closedAt ?? r.reservedUntil).format('DD/MM HH:mm')
+                ) : r.reservedUntil ? (
+                  <Typography.Text {...(isUrgent(r.reservedUntil, now) ? { type: 'danger' } : {})}>
+                    {expiresIn(r.reservedUntil, now)}
+                  </Typography.Text>
+                ) : (
+                  <Typography.Text type="secondary">{statusLabel(r.status)}</Typography.Text>
+                ),
+            },
+            {
+              title: 'Cliente',
+              key: 'customer',
+              render: (_, r) => (
+                <Flex vertical>
+                  <span>{r.customerName ?? 'Sin nombre'}</span>
+                </Flex>
+              ),
+            },
+            {
+              title: 'Productos',
+              key: 'lines',
+              render: (_, r) => r.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
+            },
+            { title: 'Total', dataIndex: 'total', align: 'right', render: money },
+          ]}
+        />
+      </Handoff>
       {open && (
         <ReservationDrawer
           reservation={open}

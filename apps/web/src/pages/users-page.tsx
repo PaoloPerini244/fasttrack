@@ -13,7 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { progressFooter } from '../craft/index.js';
+import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
 import { useState } from 'react';
 import { useBranches, useSaveUser, useUsers } from '../api/admin.js';
 import { useMe } from '../api/auth.js';
@@ -54,40 +54,41 @@ export function UsersPage() {
           Nuevo usuario
         </Button>
       </Flex>
-      <Table<User>
-        rowKey="id"
-        loading={users.isPending}
-        dataSource={users.data}
-        pagination={false}
-        scroll={{ x: 640 }}
-        columns={[
-          { title: 'Nombre', dataIndex: 'name' },
-          { title: 'Mail', dataIndex: 'email' },
-          { title: 'Rol', dataIndex: 'role', render: (r: Role) => ROLE_LABELS[r] },
-          { title: 'Sucursal', dataIndex: 'branchId', render: branchName },
-          {
-            title: 'Estado',
-            dataIndex: 'isActive',
-            render: (active: boolean) =>
-              active ? <Tag color="success">Activo</Tag> : <Tag>Inactivo</Tag>,
-          },
-          {
-            title: 'Acciones',
-            key: 'acciones',
-            render: (_, user) => (
-              <Button
-                size="small"
-                aria-label={`Editar ${user.name}`}
-                onClick={() => {
-                  setEditing(user);
-                }}
-              >
-                Editar
-              </Button>
-            ),
-          },
-        ]}
-      />
+      <Handoff loading={users.isPending} skeleton={<TableSkeleton />}>
+        <Table<User>
+          rowKey="id"
+          dataSource={users.data}
+          pagination={false}
+          scroll={{ x: 640 }}
+          columns={[
+            { title: 'Nombre', dataIndex: 'name' },
+            { title: 'Mail', dataIndex: 'email' },
+            { title: 'Rol', dataIndex: 'role', render: (r: Role) => ROLE_LABELS[r] },
+            { title: 'Sucursal', dataIndex: 'branchId', render: branchName },
+            {
+              title: 'Estado',
+              dataIndex: 'isActive',
+              render: (active: boolean) =>
+                active ? <Tag color="success">Activo</Tag> : <Tag>Inactivo</Tag>,
+            },
+            {
+              title: 'Acciones',
+              key: 'acciones',
+              render: (_, user) => (
+                <Button
+                  size="small"
+                  aria-label={`Editar ${user.name}`}
+                  onClick={() => {
+                    setEditing(user);
+                  }}
+                >
+                  Editar
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Handoff>
       {editing && (
         <UserModal
           user={editing === 'new' ? null : editing}

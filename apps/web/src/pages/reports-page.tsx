@@ -13,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { Handoff } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useBranches } from '../api/admin.js';
@@ -71,7 +72,9 @@ export default function ReportsPage() {
           description={errorMessage(dashboard.error)}
         />
       ) : null}
-      {data ? <DashboardBody data={data} /> : dashboard.isPending ? <Skeleton active /> : null}
+      <Handoff loading={dashboard.isPending} skeleton={<Skeleton active />}>
+        {data && <DashboardBody data={data} />}
+      </Handoff>
     </Flex>
   );
 }

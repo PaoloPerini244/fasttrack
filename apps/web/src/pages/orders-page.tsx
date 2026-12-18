@@ -16,7 +16,7 @@ import {
   Timeline,
   Typography,
 } from 'antd';
-import { progressFooter } from '../craft/index.js';
+import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -70,41 +70,42 @@ export function OrdersPage() {
           ]}
         />
       </Flex>
-      <Table<OrderSummary>
-        rowKey="id"
-        loading={orders.isLoading}
-        dataSource={orders.data ?? []}
-        scroll={{ x: 640 }}
-        locale={{ emptyText: <Empty description="No hay pedidos" /> }}
-        onRow={(o) => ({
-          onClick: () => {
-            setOpenId(o.id);
-          },
-          style: { cursor: 'pointer' },
-        })}
-        columns={[
-          { title: 'Pedido', dataIndex: 'number', render: (n: number) => `#${n}` },
-          {
-            title: 'Cliente',
-            render: (_, o) => (
-              <Flex vertical>
-                <span>{o.customerName ?? 'Sin nombre'}</span>
-              </Flex>
-            ),
-          },
-          { title: 'Zona', dataIndex: 'zone' },
-          { title: 'Total', dataIndex: 'total', align: 'right', render: money },
-          {
-            title: 'Estado',
-            render: (_, o) => statusTag(o.status),
-          },
-          {
-            title: 'Actualizado',
-            dataIndex: 'updatedAt',
-            render: (d: Date) => dayjs(d).format('DD/MM HH:mm'),
-          },
-        ]}
-      />
+      <Handoff loading={orders.isLoading} skeleton={<TableSkeleton />}>
+        <Table<OrderSummary>
+          rowKey="id"
+          dataSource={orders.data ?? []}
+          scroll={{ x: 640 }}
+          locale={{ emptyText: <Empty description="No hay pedidos" /> }}
+          onRow={(o) => ({
+            onClick: () => {
+              setOpenId(o.id);
+            },
+            style: { cursor: 'pointer' },
+          })}
+          columns={[
+            { title: 'Pedido', dataIndex: 'number', render: (n: number) => `#${n}` },
+            {
+              title: 'Cliente',
+              render: (_, o) => (
+                <Flex vertical>
+                  <span>{o.customerName ?? 'Sin nombre'}</span>
+                </Flex>
+              ),
+            },
+            { title: 'Zona', dataIndex: 'zone' },
+            { title: 'Total', dataIndex: 'total', align: 'right', render: money },
+            {
+              title: 'Estado',
+              render: (_, o) => statusTag(o.status),
+            },
+            {
+              title: 'Actualizado',
+              dataIndex: 'updatedAt',
+              render: (d: Date) => dayjs(d).format('DD/MM HH:mm'),
+            },
+          ]}
+        />
+      </Handoff>
       {openId && (
         <OrderDrawer
           id={openId}
