@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { errorMessage } from '../api/client.js';
 import { useSendDemoMail, useUnsubscribeDemoMail } from '../api/replenishment.js';
+import { confirmHold, ProgressButton } from '../craft/index.js';
 
 // Demo (Hito R4b): el visitante anota su mail y recibe el pedido acumulado. El token de baja vive en
 // el navegador porque el visitante de solo lectura es una cuenta compartida.
@@ -35,7 +36,7 @@ function writeSaved(value: Saved | null) {
 export function DemoMailCard() {
   const send = useSendDemoMail();
   const unsubscribe = useUnsubscribeDemoMail();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [saved, setSaved] = useState<Saved | null>(readSaved);
   const [email, setEmail] = useState(saved?.email ?? '');
   const valid = demoMailRequestSchema.safeParse({ email: email.trim() }).success;
@@ -92,9 +93,14 @@ export function DemoMailCard() {
               if (valid) submit();
             }}
           />
-          <Button type="primary" disabled={!valid} loading={send.isPending} onClick={submit}>
+          <ProgressButton
+            type="primary"
+            disabled={!valid && !send.isPending}
+            busy={send.isPending}
+            onClick={submit}
+          >
             Mandarme el pedido ahora
-          </Button>
+          </ProgressButton>
         </Flex>
         {saved && (
           <Alert
@@ -102,9 +108,21 @@ export function DemoMailCard() {
             showIcon
             title={`Anotado: ${saved.email}`}
             action={
-              <Button size="small" danger loading={unsubscribe.isPending} onClick={remove}>
+              <ProgressButton
+                size="small"
+                danger
+                busy={unsubscribe.isPending}
+                onClick={() => {
+                  confirmHold(modal, {
+                    title: '¿Eliminar tu mail de la demo?',
+                    content: `Dejan de llegarle los pedidos de la demo a ${saved.email}.`,
+                    okText: 'Eliminar mi mail',
+                    onConfirm: remove,
+                  });
+                }}
+              >
                 Eliminar mi mail
-              </Button>
+              </ProgressButton>
             }
           />
         )}
@@ -124,6 +142,7 @@ export function UnsubscribePage() {
     writeSaved(null);
     return (
       <Result
+        className="craft-msg-in"
         status="success"
         title="Listo"
         subTitle="No te llegan más mails de la demo de Fasttrack."
@@ -145,17 +164,17 @@ export function UnsubscribePage() {
           {unsubscribe.isError && (
             <Alert type="error" showIcon title={errorMessage(unsubscribe.error)} />
           )}
-          <Button
+          <ProgressButton
             type="primary"
             danger
             disabled={token.length < 10}
-            loading={unsubscribe.isPending}
+            busy={unsubscribe.isPending}
             onClick={() => {
               unsubscribe.mutate(token);
             }}
           >
             Dejar de recibir
-          </Button>
+          </ProgressButton>
         </Flex>
       }
     />

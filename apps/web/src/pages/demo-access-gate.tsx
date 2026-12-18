@@ -6,7 +6,7 @@ import {
   MailOutlined,
   RobotOutlined,
 } from '@ant-design/icons';
-import { Alert, Button, Card, Col, Flex, Form, Image, Input, Row, Spin, Typography } from 'antd';
+import { Alert, Card, Col, Flex, Form, Image, Input, Row, Skeleton, Typography } from 'antd';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ApiError } from '../api/client.js';
 import {
@@ -17,6 +17,7 @@ import {
   setDemoCode,
 } from '../api/demo-access.js';
 import { AppShell } from '../components/app-shell.js';
+import { ProgressButton } from '../craft/index.js';
 
 // Demo con permiso: el bot, el catálogo y la vista del negocio se usan con un código que da el
 // autor. Sin código (o con uno vencido), la tarjeta «Pedime acceso» con sus contactos.
@@ -82,8 +83,18 @@ export function DemoAccessGate({ children }: { children: ReactNode }) {
   return (
     <AppShell maxWidth={1080}>
       {state.status === 'checking' ? (
-        <Flex justify="center" style={{ padding: 48 }}>
-          <Spin description="Comprobando tu código…" />
+        // Esqueleto con la forma de la vista doble mientras se comprueba el código guardado.
+        <Flex vertical gap="middle" role="status" aria-label="Comprobando tu código…">
+          <Skeleton active title={{ width: 220 }} paragraph={{ rows: 1, width: '70%' }} />
+          <Row gutter={24}>
+            {[0, 1].map((i) => (
+              <Col key={i} xs={24} lg={12}>
+                <Card>
+                  <Skeleton active paragraph={{ rows: 8 }} />
+                </Card>
+              </Col>
+            ))}
+          </Row>
         </Flex>
       ) : (
         <AccessCard
@@ -171,9 +182,9 @@ function AccessCard({ notice, onOpen }: { notice?: string | undefined; onOpen: (
                   maxLength={64}
                 />
               </Form.Item>
-              <Button type="primary" htmlType="submit" loading={sending} block>
+              <ProgressButton type="primary" htmlType="submit" busy={sending} block>
                 Entrar a la demo
-              </Button>
+              </ProgressButton>
             </Form>
           </Col>
           <Col xs={24} md={13}>

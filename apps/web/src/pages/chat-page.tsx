@@ -21,6 +21,7 @@ import { Link } from 'react-router';
 import { errorMessage } from '../api/client.js';
 import { DEMO_BUSINESS_VIEW_KEY, useDemoChat } from '../api/demo-chat.js';
 import { AppShell } from '../components/app-shell.js';
+import { ProgressButton, useRubberBand } from '../craft/index.js';
 import { DemoAccessGate } from './demo-access-gate.js';
 import { ChatCatalog } from './chat-catalog.js';
 import { DemoBusinessPanel } from './demo-business-panel.js';
@@ -91,13 +92,16 @@ function DemoChatPage() {
   ]);
   const [text, setText] = useState('');
   const [remaining, setRemaining] = useState<number>();
-  const [ordered, setOrdered] = useState(false);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const chat = useDemoChat();
   const queryClient = useQueryClient();
   const wide = Grid.useBreakpoint().lg === true;
   const [tab, setTab] = useState('cliente');
   const logRef = useRef<HTMLDivElement>(null);
+  const logInnerRef = useRef<HTMLDivElement>(null);
+  // Cada pedido confirmado vuelve a latir el aviso (pulse to confirm).
+  const [orderedAt, setOrderedAt] = useState(0);
+  useRubberBand(logRef, logInnerRef);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight });
@@ -120,7 +124,7 @@ function DemoChatPage() {
       {
         onSuccess: ({ reply, remaining: left }) => {
           setRemaining(left);
-          if ('choice' in input && input.choice.startsWith('confirmar:')) setOrdered(true);
+          if ('choice' in input && input.choice.startsWith('confirmar:')) setOrderedAt(Date.now());
           setMessages((m) => [...m, { from: 'bot', body: reply.body, buttons: reply.buttons }]);
           // El panel del negocio se pone al día apenas contesta el bot (además del polling).
           void queryClient.invalidateQueries({ queryKey: DEMO_BUSINESS_VIEW_KEY });
@@ -132,7 +136,13 @@ function DemoChatPage() {
   const bubble = (m: ChatMessage, i: number) => {
     const mine = m.from === 'user';
     return (
-      <Flex key={i} vertical align={mine ? 'flex-end' : 'flex-start'} gap={8}>
+      <Flex
+        key={i}
+        vertical
+        align={mine ? 'flex-end' : 'flex-start'}
+        gap={8}
+        className="craft-msg-in"
+      >
         <div
           style={{
             maxWidth: '85%',
@@ -179,10 +189,10 @@ function DemoChatPage() {
           tabIndex={0}
           style={{ height: 'min(55vh, 520px)', overflowY: 'auto', padding: 16 }}
         >
-          <Flex vertical gap="middle">
+          <Flex vertical gap="middle" ref={logInnerRef} className="craft-rubber">
             {messages.map(bubble)}
             {chat.isPending && (
-              <Typography.Text type="secondary" aria-live="polite">
+              <Typography.Text type="secondary" aria-live="polite" className="craft-msg-in">
                 El bot está escribiendo…
               </Typography.Text>
             )}
@@ -226,15 +236,15 @@ function DemoChatPage() {
                   setText(e.target.value);
                 }}
               />
-              <Button
+              <ProgressButton
                 type="primary"
                 htmlType="submit"
                 icon={<SendOutlined />}
-                loading={chat.isPending}
-                disabled={done || !text.trim()}
+                busy={chat.isPending}
+                disabled={done || (!chat.isPending && !text.trim())}
               >
                 Enviar
-              </Button>
+              </ProgressButton>
             </Space.Compact>
           </form>
           <Flex justify="space-between" align="center" gap="small" wrap>
@@ -263,8 +273,10 @@ function DemoChatPage() {
           send({ text: t });
         }}
       />
-      {ordered && (
+      {orderedAt > 0 && (
         <Alert
+          key={orderedAt}
+          className="craft-pulse-soft"
           type="success"
           showIcon
           title="Tu pedido ya está en el sistema del negocio"
