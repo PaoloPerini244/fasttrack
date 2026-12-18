@@ -1,6 +1,6 @@
 import type { BranchStock, StockStatus } from '@fasttrack/shared';
-import { Button, Flex, InputNumber, Table, Tag, Typography } from 'antd';
-import { SavedPulse } from '../craft/index.js';
+import { Flex, InputNumber, Table, Tag, Typography } from 'antd';
+import { ProgressButton, SavedPulse } from '../craft/index.js';
 import { useState } from 'react';
 import { formatQty } from './stock-forms.js';
 
@@ -104,11 +104,11 @@ function LimitsForm({
       {field('reorderPoint', 'Punto de pedido')}
       {field('maxStock', 'Máximo')}
       {canEdit && (
-        <Button
+        <ProgressButton
           size="small"
           type="primary"
           disabled={!changed}
-          loading={saving}
+          busy={saving}
           onClick={() => {
             setSaving(true);
             void onSave(branch.branchId, limits)
@@ -121,7 +121,7 @@ function LimitsForm({
           }}
         >
           Guardar
-        </Button>
+        </ProgressButton>
       )}
       <SavedPulse at={savedAt} />
     </Flex>

@@ -1,9 +1,10 @@
 import type { SignupInput } from '@fasttrack/shared';
-import { Alert, Button, Flex, Form, Input, Typography } from 'antd';
+import { Alert, Flex, Form, Input, Typography } from 'antd';
 import { Link, Navigate, useNavigate } from 'react-router';
 import { useMe, useSignup } from '../api/auth.js';
 import { errorMessage } from '../api/client.js';
 import { AuthCard } from '../components/auth-card.js';
+import { ProgressButton } from '../craft/index.js';
 import { CONTACTS } from './demo-access-gate.js';
 
 // Crear cuenta en la demo: con un código para cuentas que da el autor (`pnpm demo:invite
@@ -81,9 +82,9 @@ export function SignupPage() {
         >
           <Input.Password autoComplete="new-password" />
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={signup.isPending}>
+        <ProgressButton type="primary" htmlType="submit" block busy={signup.isPending}>
           Crear cuenta
-        </Button>
+        </ProgressButton>
       </Form>
     </AuthCard>
   );

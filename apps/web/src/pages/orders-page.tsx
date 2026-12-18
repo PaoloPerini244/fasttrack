@@ -16,7 +16,7 @@ import {
   Timeline,
   Typography,
 } from 'antd';
-import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
+import { Handoff, ProgressButton, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -223,10 +223,11 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               {steps
                 .filter((s) => s.from.includes(data.status))
                 .map((s) => (
-                  <Button
+                  <ProgressButton
                     key={s.kind}
                     type={s.kind === 'deliver' ? 'primary' : 'default'}
-                    loading={action.isPending}
+                    busy={action.isPending && action.variables.kind === s.kind}
+                    disabled={action.isPending && action.variables.kind !== s.kind}
                     onClick={() => {
                       run(
                         { kind: s.kind },
@@ -235,7 +236,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                     }}
                   >
                     {s.label}
-                  </Button>
+                  </ProgressButton>
                 ))}
               {cancellable.includes(data.status) && (
                 <Button

@@ -28,7 +28,13 @@ import {
   Typography,
   Upload,
 } from 'antd';
-import { confirmHold, Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
+import {
+  confirmHold,
+  Handoff,
+  ProgressButton,
+  progressFooter,
+  TableSkeleton,
+} from '../craft/index.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -398,9 +404,9 @@ function ProductForm({
         </Form.Item>
       </Flex>
       {canManage && (
-        <Button type="primary" htmlType="submit" loading={save.isPending}>
+        <ProgressButton type="primary" htmlType="submit" busy={save.isPending}>
           {product ? 'Guardar cambios' : 'Crear producto'}
-        </Button>
+        </ProgressButton>
       )}
     </Form>
   );

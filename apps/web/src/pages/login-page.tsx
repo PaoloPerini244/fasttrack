@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate } from 'react-router';
 import { DEMO_MODE, useDemoLogin, useLogin, useMe } from '../api/auth.js';
 import { errorMessage } from '../api/client.js';
 import { AuthCard } from '../components/auth-card.js';
+import { ProgressButton } from '../craft/index.js';
 
 /**
  * Pantalla principal del login: la demo, el bot y crear cuenta. El formulario de mail y
@@ -31,9 +32,9 @@ export function LoginPage() {
           style={{ marginBottom: 16 }}
         />
       )}
-      <Button type="primary" size="large" block loading={demo.isPending} onClick={enterDemo}>
+      <ProgressButton type="primary" size="large" block busy={demo.isPending} onClick={enterDemo}>
         Ver la demo (solo lectura)
-      </Button>
+      </ProgressButton>
       <Typography.Paragraph type="secondary" style={{ marginTop: 8, marginBottom: 0 }}>
         Mirá el catálogo, el stock y los pedidos que llegan por el chat. Los datos se reinician
         todos los días.
@@ -102,9 +103,9 @@ export function AccountLoginPage() {
         >
           <Input.Password autoComplete="current-password" />
         </Form.Item>
-        <Button type="primary" htmlType="submit" block loading={login.isPending}>
+        <ProgressButton type="primary" htmlType="submit" block busy={login.isPending}>
           Entrar
-        </Button>
+        </ProgressButton>
       </Form>
     </AuthCard>
   );

@@ -21,7 +21,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
-import { Handoff, progressFooter, TableSkeleton } from '../craft/index.js';
+import { Handoff, ProgressButton, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -316,9 +316,13 @@ function ReservationDrawer({
 
         {canManage && isPickup && isOpen && (
           <Flex gap="small" wrap>
-            <Button type="primary" loading={action.isPending} onClick={() => void confirmPickup()}>
+            <ProgressButton
+              type="primary"
+              busy={action.isPending}
+              onClick={() => void confirmPickup()}
+            >
               Retirado
-            </Button>
+            </ProgressButton>
             <Button
               onClick={() => {
                 setAsking('pickup-partial');

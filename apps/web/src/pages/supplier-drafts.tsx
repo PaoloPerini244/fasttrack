@@ -1,6 +1,6 @@
 import { RECEIPT_ISSUES, type SupplierReceipt } from '@fasttrack/shared';
 import { App, Button, Card, Empty, Flex, List, Tag, Typography } from 'antd';
-import { confirmHold } from '../craft/index.js';
+import { confirmHold, ProgressButton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { errorMessage } from '../api/client.js';
 import { useResolveDraft, useSupplierDrafts } from '../api/operations.js';
@@ -68,17 +68,17 @@ export function SupplierDrafts({ canReceive }: { canReceive: boolean }) {
             actions={
               canReceive
                 ? [
-                    <Button
+                    <ProgressButton
                       key="ok"
                       type="primary"
                       disabled={!confirmable(d)}
-                      loading={resolve.isPending}
+                      busy={resolve.isPending}
                       onClick={() => {
                         run(d, true);
                       }}
                     >
                       Confirmar
-                    </Button>,
+                    </ProgressButton>,
                     <Button
                       key="no"
                       danger
