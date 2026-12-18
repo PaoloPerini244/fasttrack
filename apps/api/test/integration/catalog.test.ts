@@ -161,14 +161,26 @@ describe('catálogo', () => {
       return suppliers.filter((s) => s.isPreferred).map((s) => s.supplierId);
     };
 
-    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`).expect(204);
+    await duenio
+      .put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`)
+      .send({})
+      .expect(204);
     expect(await preferred()).toEqual([uno]);
-    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${otro}/preferred`).expect(204);
+    await duenio
+      .put(`/v1/catalog/products/${productId}/suppliers/${otro}/preferred`)
+      .send({})
+      .expect(204);
     expect(await preferred()).toEqual([otro]);
     // Uno que no está asociado da 404 y no le saca la marca al principal.
-    await duenio.put(`/v1/catalog/products/${productId}/suppliers/${suelto}/preferred`).expect(404);
+    await duenio
+      .put(`/v1/catalog/products/${productId}/suppliers/${suelto}/preferred`)
+      .send({})
+      .expect(404);
     expect(await preferred()).toEqual([otro]);
-    await lector.put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`).expect(403);
+    await lector
+      .put(`/v1/catalog/products/${productId}/suppliers/${uno}/preferred`)
+      .send({})
+      .expect(403);
   });
 
   it('solo lectura puede buscar pero no importar ni editar', async () => {

@@ -209,6 +209,9 @@ describe('demo: automáticos a los visitantes', () => {
         last_cost: 2500,
         is_preferred: true,
       })
+      .onConflict((oc) =>
+        oc.columns(['tenant_id', 'supplier_id', 'product_id']).doUpdateSet({ is_preferred: true }),
+      )
       .execute();
     const { token } = await sendDemoNow(db, boss, {
       tenantId: store.tenantId,
@@ -217,7 +220,11 @@ describe('demo: automáticos a los visitantes', () => {
       dailyMax: 20,
       ...demo,
     });
-    const result = await runTenant(db, boss, store.tenantId, { force: true, demo });
+    const result = await runTenant(db, boss, store.tenantId, {
+      now: at('2026-12-28T09:00:30'),
+      force: true,
+      demo,
+    });
     expect(result).toMatchObject({ due: true, orders: 1, mails: 1 });
     const [order] = await listHistory(db, actor);
     expect(order?.to).toBe(visitor);

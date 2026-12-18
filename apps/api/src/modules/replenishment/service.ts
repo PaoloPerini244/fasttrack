@@ -38,8 +38,17 @@ const supplierFor = sql<string | null>`coalesce(
    where sp.tenant_id = pbs.tenant_id and sp.product_id = pbs.product_id
    having count(*) = 1))`;
 
+/** Lo pedido y todavía no recibido (órdenes abiertas o parciales) de un producto en una sucursal. */
+const onOrder = sql<number>`coalesce((
+  select sum(greatest(l.quantity - l.received_quantity, 0))
+  from purchase_orders o join purchase_order_lines l on l.order_id = o.id
+  where o.tenant_id = pbs.tenant_id and o.branch_id = pbs.branch_id
+    and l.product_id = pbs.product_id and o.status in ('open', 'partial')
+), 0)`;
+
 /**
- * Anota (o refresca) lo que hoy está bajo mínimo o en el punto de pedido. Lo ya anotado queda hasta
+ * Anota (o refresca) lo que hoy está bajo mínimo o en el punto de pedido, contando lo ya pedido
+ * (si no, lo recién enviado se volvería a anotar). Lo ya anotado queda hasta
  * el envío aunque se recupere: al enviar se recalcula la cantidad y, si no hace falta, se descarta.
  */
 export async function collectItems(trx: Conn, tenantId: string): Promise<number> {
@@ -55,7 +64,8 @@ export async function collectItems(trx: Conn, tenantId: string): Promise<number>
     join products p on p.id = pbs.product_id and p.is_active
     join branches b on b.id = pbs.branch_id and b.is_active
     where pbs.tenant_id = ${tenantId} and pbs.is_active
-      and (${available} < pbs.min_stock or ${available} <= pbs.reorder_point)
+      and (${available} + ${onOrder} < pbs.min_stock
+        or ${available} + ${onOrder} <= pbs.reorder_point)
     on conflict (tenant_id, branch_id, product_id)
     do update set last_seen_at = now(), supplier_id = excluded.supplier_id`.execute(trx);
   return Number(result.numAffectedRows ?? 0);
