@@ -21,6 +21,8 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { ScrollRegion } from '../components/scroll-region.js';
+import { Handoff, ProgressButton, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -136,58 +138,63 @@ export function ReservationsPage() {
           </Tag>
         </Flex>
       )}
-      <Table<Reservation>
-        rowKey="id"
-        loading={list.isLoading}
-        dataSource={rows}
-        scroll={{ x: 720 }}
-        locale={{
-          emptyText: (
-            <Empty
-              description={view === 'expired' ? 'No hay reservas vencidas' : 'No hay reservas'}
-            />
-          ),
-        }}
-        onRow={(r) => ({
-          onClick: () => {
-            setOpenId(r.id);
-          },
-          style: { cursor: 'pointer' },
-        })}
-        columns={[
-          { title: 'Reserva', dataIndex: 'number', render: (n: number) => `#${n}` },
-          { title: 'Día', dataIndex: 'scheduledFor', render: day },
-          {
-            title: view === 'expired' ? 'Venció' : 'Vence',
-            key: 'until',
-            render: (_, r) =>
-              view === 'expired' ? (
-                dayjs(r.closedAt ?? r.reservedUntil).format('DD/MM HH:mm')
-              ) : r.reservedUntil ? (
-                <Typography.Text {...(isUrgent(r.reservedUntil, now) ? { type: 'danger' } : {})}>
-                  {expiresIn(r.reservedUntil, now)}
-                </Typography.Text>
-              ) : (
-                <Typography.Text type="secondary">{statusLabel(r.status)}</Typography.Text>
+      <Handoff loading={list.isLoading} skeleton={<TableSkeleton />}>
+        <ScrollRegion label="Reservados" minWidth={720}>
+          <Table<Reservation>
+            rowKey="id"
+            dataSource={rows}
+            locale={{
+              emptyText: (
+                <Empty
+                  description={view === 'expired' ? 'No hay reservas vencidas' : 'No hay reservas'}
+                />
               ),
-          },
-          {
-            title: 'Cliente',
-            key: 'customer',
-            render: (_, r) => (
-              <Flex vertical>
-                <span>{r.customerName ?? 'Sin nombre'}</span>
-              </Flex>
-            ),
-          },
-          {
-            title: 'Productos',
-            key: 'lines',
-            render: (_, r) => r.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
-          },
-          { title: 'Total', dataIndex: 'total', align: 'right', render: money },
-        ]}
-      />
+            }}
+            onRow={(r) => ({
+              onClick: () => {
+                setOpenId(r.id);
+              },
+              style: { cursor: 'pointer' },
+            })}
+            columns={[
+              { title: 'Reserva', dataIndex: 'number', render: (n: number) => `#${n}` },
+              { title: 'Día', dataIndex: 'scheduledFor', render: day },
+              {
+                title: view === 'expired' ? 'Venció' : 'Vence',
+                key: 'until',
+                render: (_, r) =>
+                  view === 'expired' ? (
+                    dayjs(r.closedAt ?? r.reservedUntil).format('DD/MM HH:mm')
+                  ) : r.reservedUntil ? (
+                    <Typography.Text
+                      {...(isUrgent(r.reservedUntil, now) ? { type: 'danger' } : {})}
+                    >
+                      {expiresIn(r.reservedUntil, now)}
+                    </Typography.Text>
+                  ) : (
+                    <Typography.Text type="secondary">{statusLabel(r.status)}</Typography.Text>
+                  ),
+              },
+              {
+                title: 'Cliente',
+                key: 'customer',
+                render: (_, r) => (
+                  <Flex vertical>
+                    <span>{r.customerName ?? 'Sin nombre'}</span>
+                  </Flex>
+                ),
+              },
+              {
+                title: 'Productos',
+                key: 'lines',
+                render: (_, r) =>
+                  r.lines.map((l) => `${qty(l.quantity)} × ${l.product}`).join(', '),
+              },
+              { title: 'Total', dataIndex: 'total', align: 'right', render: money },
+            ]}
+          />
+        </ScrollRegion>
+      </Handoff>
       {open && (
         <ReservationDrawer
           reservation={open}
@@ -314,9 +321,13 @@ function ReservationDrawer({
 
         {canManage && isPickup && isOpen && (
           <Flex gap="small" wrap>
-            <Button type="primary" loading={action.isPending} onClick={() => void confirmPickup()}>
+            <ProgressButton
+              type="primary"
+              busy={action.isPending}
+              onClick={() => void confirmPickup()}
+            >
               Retirado
-            </Button>
+            </ProgressButton>
             <Button
               onClick={() => {
                 setAsking('pickup-partial');
@@ -358,19 +369,21 @@ function ReservationDrawer({
       <Modal
         open={asking === 'pickup-partial'}
         title="¿Cuánto se llevó?"
-        okText="Registrar retiro"
         cancelText="Volver"
-        okButtonProps={{ loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setTaken({});
         }}
-        onOk={() => {
-          run(
-            partial ? { kind: 'pickup', lines: partial } : { kind: 'pickup' },
-            'Retirado: venta registrada y el resto liberado',
-          );
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Registrar retiro',
+          onOk: () => {
+            run(
+              partial ? { kind: 'pickup', lines: partial } : { kind: 'pickup' },
+              'Retirado: venta registrada y el resto liberado',
+            );
+          },
+        })}
       >
         <Flex vertical gap="small">
           <Typography.Text type="secondary">
@@ -396,20 +409,23 @@ function ReservationDrawer({
       <Modal
         open={asking === 'extend' || asking === 'reactivate'}
         title={asking === 'reactivate' ? 'Reactivar la reserva' : 'Extender la reserva'}
-        okText={asking === 'reactivate' ? 'Reactivar' : 'Extender'}
         cancelText="Volver"
-        okButtonProps={{ disabled: newDay === null, loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setNewDay(null);
         }}
-        onOk={() => {
-          if (!newDay || (asking !== 'extend' && asking !== 'reactivate')) return;
-          run(
-            { kind: asking, scheduledFor: newDay },
-            asking === 'reactivate' ? 'Reserva reactivada' : 'Reserva extendida',
-          );
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: asking === 'reactivate' ? 'Reactivar' : 'Extender',
+          disabled: newDay === null,
+          onOk: () => {
+            if (!newDay || (asking !== 'extend' && asking !== 'reactivate')) return;
+            run(
+              { kind: asking, scheduledFor: newDay },
+              asking === 'reactivate' ? 'Reserva reactivada' : 'Reserva extendida',
+            );
+          },
+        })}
       >
         <Flex vertical gap="small">
           {asking === 'reactivate' && (
@@ -434,20 +450,20 @@ function ReservationDrawer({
       <Modal
         open={asking === 'release'}
         title="Liberar la reserva"
-        okText="Liberar"
         cancelText="Volver"
-        okButtonProps={{
-          danger: true,
-          disabled: reason.trim().length < 3,
-          loading: action.isPending,
-        }}
         onCancel={() => {
           setAsking(null);
           setReason('');
         }}
-        onOk={() => {
-          run({ kind: 'release', reason: reason.trim() }, 'Reserva liberada: el stock volvió');
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Liberar',
+          danger: true,
+          disabled: reason.trim().length < 3,
+          onOk: () => {
+            run({ kind: 'release', reason: reason.trim() }, 'Reserva liberada: el stock volvió');
+          },
+        })}
       >
         <Input.TextArea
           aria-label="Motivo"

@@ -1,0 +1,447 @@
+/* Microinteracciones y leyes de UX (documentación 🎨 UI/UX de Doctainer). Cada bloque dice qué patrón aplica. */
+
+:root {
+  --craft-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --craft-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* ---------- Doherty (respuesta < 400 ms): todo lo que se toca responde al instante ---------- */
+.ant-btn:not(:disabled):active {
+  transform: scale(0.96);
+}
+.ant-btn {
+  transition-property: all, transform !important;
+}
+.ant-card-hoverable {
+  transition:
+    box-shadow 0.2s,
+    transform 0.25s var(--craft-out),
+    border-color 0.2s !important;
+}
+.ant-card-hoverable:active {
+  transform: scale(0.985);
+}
+
+/* ---------- Toggle squash: el botón del Switch se aplasta y estira con resorte ---------- */
+.ant-switch .ant-switch-handle {
+  transition:
+    inset-inline-start 0.38s var(--craft-spring),
+    transform 0.2s var(--craft-out) !important;
+}
+.ant-switch .ant-switch-handle::before {
+  transition:
+    inset 0.3s var(--craft-spring),
+    transform 0.2s var(--craft-out) !important;
+}
+.ant-switch:not(.ant-switch-disabled):active .ant-switch-handle::before {
+  transform: scaleY(0.8);
+}
+
+/* ---------- Tap pill glide: la píldora se desliza entre opciones ---------- */
+.ant-segmented .ant-segmented-thumb {
+  transition:
+    transform 0.4s var(--craft-spring),
+    width 0.4s var(--craft-spring) !important;
+}
+.ant-tabs-ink-bar {
+  transition:
+    left 0.4s var(--craft-spring),
+    width 0.4s var(--craft-spring),
+    transform 0.4s var(--craft-spring) !important;
+}
+.craft-rail {
+  position: relative;
+}
+.craft-rail .ant-menu {
+  position: relative;
+  z-index: 1;
+  background: transparent !important;
+}
+.craft-rail .ant-menu-item-selected,
+.craft-rail .ant-menu-item:active {
+  background: transparent !important;
+}
+.craft-pill {
+  position: absolute;
+  inset-inline: 6px;
+  border-radius: 10px;
+  background: var(--craft-pill-bg, rgba(0, 0, 0, 0.06));
+  transition:
+    top 0.45s var(--craft-spring),
+    height 0.3s var(--craft-out),
+    opacity 0.2s;
+}
+
+/* ---------- Origin-aware menu: el menú crece desde donde se tocó ---------- */
+.ant-dropdown.ant-slide-up-enter-active,
+.ant-dropdown.ant-slide-up-appear-active,
+.ant-dropdown.ant-slide-down-enter-active,
+.ant-dropdown.ant-slide-down-appear-active {
+  animation-name: craft-pop-in !important;
+  animation-duration: 0.22s !important;
+  animation-timing-function: var(--craft-spring) !important;
+}
+.ant-dropdown.ant-slide-up-leave-active,
+.ant-dropdown.ant-slide-down-leave-active {
+  animation-name: craft-pop-out !important;
+  animation-duration: 0.14s !important;
+  animation-timing-function: ease-in !important;
+}
+.ant-dropdown-placement-bottomLeft {
+  transform-origin: top left !important;
+}
+.ant-dropdown-placement-bottom {
+  transform-origin: top center !important;
+}
+.ant-dropdown-placement-bottomRight {
+  transform-origin: top right !important;
+}
+.ant-dropdown-placement-topLeft {
+  transform-origin: bottom left !important;
+}
+.ant-dropdown-placement-top {
+  transform-origin: bottom center !important;
+}
+.ant-dropdown-placement-topRight {
+  transform-origin: bottom right !important;
+}
+@keyframes craft-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes craft-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+/* ---------- Stage the focus: con un modal o cajón abierto, el resto se aleja ---------- */
+#root {
+  transition:
+    transform 0.4s var(--craft-out),
+    filter 0.4s var(--craft-out);
+  transform-origin: 50% 30%;
+}
+body:has(.ant-modal-wrap:not([style*='display: none'])) #root,
+body:has(.ant-drawer-open .ant-drawer-mask) #root {
+  transform: scale(0.985);
+  filter: blur(2px) saturate(0.8);
+}
+.ant-modal-mask,
+.ant-drawer-mask {
+  background: rgba(0, 0, 0, 0.25) !important;
+}
+
+/* ---------- Fitts: blancos más grandes que lo que se ve ---------- */
+.ant-card-extra .ant-btn,
+.ant-layout-header .ant-btn-sm,
+.craft-hit {
+  position: relative;
+}
+.ant-card-extra .ant-btn::after,
+.ant-layout-header .ant-btn-sm::after,
+.craft-hit::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+}
+
+/* ---------- Hold to confirm ---------- */
+.craft-hold {
+  position: relative;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+}
+.craft-hold::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.28);
+  transform-origin: left center;
+  transform: scaleX(var(--hold, 0));
+  transition: transform 0.35s var(--craft-out);
+}
+.craft-hold[data-holding='true']::before {
+  transition: none;
+}
+.craft-hold > span {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---------- Pulse to confirm ---------- */
+.craft-pulse {
+  animation: craft-pulse 0.6s var(--craft-out);
+}
+@keyframes craft-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--craft-pulse-color, rgba(34, 163, 90, 0.5));
+  }
+  35% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 12px rgba(34, 163, 90, 0);
+  }
+}
+.craft-pulse-text {
+  display: inline-block;
+  border-radius: 6px;
+  animation: craft-pulse 0.6s var(--craft-out);
+}
+/* Pulse suave para bloques anchos (el aviso de pedido confirmado): menos escala, mismo anillo. */
+.craft-pulse-soft {
+  animation: craft-pulse-soft 0.6s var(--craft-out);
+}
+@keyframes craft-pulse-soft {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 var(--craft-pulse-color, rgba(34, 163, 90, 0.45));
+  }
+  35% {
+    transform: scale(1.015);
+  }
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 10px rgba(34, 163, 90, 0);
+  }
+}
+
+/* ---------- Button to progress ---------- */
+.craft-progress {
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s var(--craft-out);
+}
+.craft-progress > span {
+  transition:
+    opacity 0.25s,
+    filter 0.25s,
+    transform 0.3s var(--craft-out);
+}
+.craft-progress[data-busy='true'] > span {
+  opacity: 0.35;
+  filter: blur(1px);
+  transform: scale(0.95);
+}
+.craft-progress::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 100%;
+  background: rgba(255, 255, 255, 0.28);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.craft-progress[data-busy='true']::after {
+  animation: craft-progress 2.4s var(--craft-out) forwards;
+}
+@keyframes craft-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.9);
+  }
+}
+
+/* ---------- Skeleton handoff: el esqueleto se funde en el contenido ---------- */
+.craft-handoff {
+  display: grid;
+}
+.craft-handoff > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+.craft-handoff-out {
+  animation: craft-fade-out 0.3s var(--craft-out) forwards;
+  pointer-events: none;
+}
+.craft-handoff-in {
+  animation: craft-fade-in 0.35s var(--craft-out);
+}
+@keyframes craft-fade-out {
+  to {
+    opacity: 0;
+    filter: blur(6px);
+  }
+}
+@keyframes craft-fade-in {
+  from {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(4px);
+  }
+}
+
+/* ---------- Crossfade icons w/ blur ---------- */
+.craft-swap {
+  display: inline-grid;
+  place-items: center;
+}
+.craft-swap > * {
+  grid-area: 1 / 1;
+}
+.craft-swap-in {
+  animation: craft-swap-in 0.3s var(--craft-out);
+}
+.craft-swap-out {
+  animation: craft-swap-out 0.3s var(--craft-out) forwards;
+}
+@keyframes craft-swap-in {
+  from {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.6) rotate(-30deg);
+  }
+}
+@keyframes craft-swap-out {
+  to {
+    opacity: 0;
+    filter: blur(4px);
+    transform: scale(0.6) rotate(30deg);
+  }
+}
+
+/* ---------- Search expand ---------- */
+.craft-search {
+  width: 36px;
+  transition: width 0.4s var(--craft-spring);
+}
+.craft-search[data-open='true'] {
+  width: 260px;
+}
+.craft-search .ant-input-affix-wrapper {
+  border-radius: 18px;
+}
+.craft-search[data-open='false'] .ant-input-affix-wrapper {
+  cursor: pointer;
+  padding-inline: 10px;
+}
+
+/* ---------- Liquid star (liquid heart) ---------- */
+.craft-liquid-fill {
+  transition: transform 0.8s var(--craft-spring);
+}
+.craft-liquid-wave {
+  animation: craft-wave 1.4s linear infinite;
+}
+@keyframes craft-wave {
+  to {
+    transform: translateX(-12px);
+  }
+}
+
+/* ---------- Reveal with masks: cada pantalla entra con una máscara que baja ---------- */
+@property --craft-reveal {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 100%;
+}
+.craft-reveal {
+  mask-image: linear-gradient(
+    to bottom,
+    #000 var(--craft-reveal),
+    transparent calc(var(--craft-reveal) + 25%)
+  );
+  animation: craft-reveal 0.6s var(--craft-out) both;
+}
+@keyframes craft-reveal {
+  from {
+    --craft-reveal: -25%;
+  }
+  to {
+    --craft-reveal: 100%;
+  }
+}
+
+/* ---------- Expand the same element: la tarjeta se convierte en el encabezado ---------- */
+/* El destino (la ficha que se abre) toma el mismo nombre para que la fila crezca hasta ella. */
+[data-morph-target] {
+  view-transition-name: craft-expand;
+}
+::view-transition-group(craft-expand) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--craft-out);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.25s;
+}
+
+/* ---------- Rubber band: el contenido se estira al pasar el borde ---------- */
+.craft-rubber {
+  transition: transform 0.5s var(--craft-spring);
+}
+.craft-rubber[data-pulling='true'] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    /* 0s y no 0.01ms: con una transición casi nula, antd no llega a alinear sus popups (menús, Select, Popover) y quedan fuera de la pantalla. */
+    transition-duration: 0s !important;
+  }
+}
+
+/* ---------- Inclinación hacia el puntero (tarjetas que se eligen) ---------- */
+.craft-tilt {
+  transition: transform 0.4s var(--craft-out);
+  will-change: transform;
+}
+
+/* ---------- Desplegable animado: crece desde su alto real ---------- */
+.craft-disclose {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.35s var(--craft-out),
+    opacity 0.25s;
+}
+.craft-disclose > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.craft-disclose[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.craft-disclose[data-open='true'] > div {
+  overflow: visible;
+}
+
+/* ---------- Mensajes del chat: entran desde abajo ---------- */
+.craft-msg-in {
+  animation: craft-msg-in 0.3s var(--craft-out);
+}
+@keyframes craft-msg-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Pista bajo el texto de una confirmación con hold. */
+.craft-hold-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ant-color-text-secondary);
+}

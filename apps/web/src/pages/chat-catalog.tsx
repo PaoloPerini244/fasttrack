@@ -20,6 +20,7 @@ import {
 import { useEffect, useState } from 'react';
 import { errorMessage } from '../api/client.js';
 import { useDemoCatalog } from '../api/demo-chat.js';
+import { Handoff } from '../craft/index.js';
 import {
   fullName,
   isWeighed,
@@ -100,24 +101,24 @@ export function ChatCatalog({ open, disabled, onClose, onOrder }: ChatCatalogPro
           />
         </Flex>
         {catalog.isError && <Alert type="error" showIcon title={errorMessage(catalog.error)} />}
-        {catalog.isPending ? (
-          <Skeleton active paragraph={{ rows: 6 }} />
-        ) : data?.items.length === 0 ? (
-          <Empty description="No hay productos con esa búsqueda" />
-        ) : (
-          <Flex vertical gap="small" aria-busy={catalog.isFetching}>
-            {data?.items.map((item) => (
-              <CatalogRow
-                key={item.id}
-                item={item}
-                disabled={disabled}
-                onOrder={(qty) => {
-                  onOrder(orderText(item, qty));
-                }}
-              />
-            ))}
-          </Flex>
-        )}
+        <Handoff loading={catalog.isPending} skeleton={<CatalogSkeleton />}>
+          {data?.items.length === 0 ? (
+            <Empty description="No hay productos con esa búsqueda" />
+          ) : (
+            <Flex vertical gap="small" aria-busy={catalog.isFetching}>
+              {data?.items.map((item) => (
+                <CatalogRow
+                  key={item.id}
+                  item={item}
+                  disabled={disabled}
+                  onOrder={(qty) => {
+                    onOrder(orderText(item, qty));
+                  }}
+                />
+              ))}
+            </Flex>
+          )}
+        </Handoff>
         {data && data.total > PAGE_SIZE && (
           <Pagination
             align="center"
@@ -130,6 +131,22 @@ export function ChatCatalog({ open, disabled, onClose, onOrder }: ChatCatalogPro
         )}
       </Flex>
     </Drawer>
+  );
+}
+
+/** Esqueleto con la forma de las filas del catálogo (nombre, etiquetas y precio; cantidad y «Pedir»). */
+function CatalogSkeleton() {
+  return (
+    <Flex vertical gap="small">
+      {Array.from({ length: 5 }, (_, i) => (
+        <Card key={i} size="small">
+          <Flex justify="space-between" align="center" gap="middle">
+            <Skeleton active title={false} paragraph={{ rows: 3, width: ['55%', '40%', '25%'] }} />
+            <Skeleton.Button active style={{ width: 140 }} />
+          </Flex>
+        </Card>
+      ))}
+    </Flex>
   );
 }
 

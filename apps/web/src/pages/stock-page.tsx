@@ -17,6 +17,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
+import { confirmHold, Handoff, TableSkeleton } from '../craft/index.js';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCan } from '../api/auth.js';
@@ -246,21 +247,23 @@ function BalancesTab({ onKardex }: { onKardex: (p: Picked) => void }) {
           </Button>
         )}
       </Flex>
-      <Table
-        rowKey={(b) => `${b.locationId}:${b.productId}`}
-        columns={columns}
-        dataSource={balances.data?.items}
-        loading={balances.isFetching}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'Todavía no hay stock: registrá un ingreso' }}
-        pagination={{
-          current: page,
-          pageSize: 25,
-          total: balances.data?.total ?? 0,
-          showSizeChanger: false,
-          onChange: setPage,
-        }}
-      />
+      <Handoff loading={balances.isPending} skeleton={<TableSkeleton />}>
+        <Table
+          rowKey={(b) => `${b.locationId}:${b.productId}`}
+          columns={columns}
+          dataSource={balances.data?.items}
+          loading={balances.isFetching}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'Todavía no hay stock: registrá un ingreso' }}
+          pagination={{
+            current: page,
+            pageSize: 25,
+            total: balances.data?.total ?? 0,
+            showSizeChanger: false,
+            onChange: setPage,
+          }}
+        />
+      </Handoff>
       {adjusting && (
         <AdjustModal
           balance={adjusting}
@@ -296,7 +299,7 @@ function KardexTab({
   const askReverse = (entry: KardexEntry) => {
     let reason = '';
     const key = newIdempotencyKey();
-    void modal.confirm({
+    confirmHold(modal, {
       title: 'Revertir la operación',
       content: (
         <Flex vertical gap="small">
@@ -314,18 +317,14 @@ function KardexTab({
       ),
       okText: 'Revertir',
       cancelText: 'Cancelar',
-      onOk: async () => {
-        try {
-          await reverse.mutateAsync({
-            operationId: entry.operationId,
-            idempotencyKey: key,
-            reason,
-          });
-          message.success('Operación revertida');
-        } catch (err) {
-          message.error(errorMessage(err));
-          throw err;
-        }
+      onConfirm: () => {
+        reverse.mutate(
+          { operationId: entry.operationId, idempotencyKey: key, reason },
+          {
+            onSuccess: () => void message.success('Operación revertida'),
+            onError: (err) => void message.error(errorMessage(err)),
+          },
+        );
       },
     });
   };
@@ -508,14 +507,16 @@ function TransfersTab() {
           </Button>
         </Flex>
       )}
-      <Table
-        rowKey="id"
-        columns={columns}
-        dataSource={transfers.data}
-        loading={transfers.isFetching}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'Sin transferencias' }}
-      />
+      <Handoff loading={transfers.isPending} skeleton={<TableSkeleton />}>
+        <Table
+          rowKey="id"
+          columns={columns}
+          dataSource={transfers.data}
+          loading={transfers.isFetching}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'Sin transferencias' }}
+        />
+      </Handoff>
       {creating && (
         <TransferModal
           onClose={() => {

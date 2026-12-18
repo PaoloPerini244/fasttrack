@@ -13,7 +13,7 @@ test('sin sesión, el panel manda al login (accesible en día y noche)', async (
   await expect(page).toHaveURL(/\/entrar\/cuenta$/);
   await expect(page.getByText('Entrar con tu cuenta')).toBeVisible();
   await expectAccessible(page);
-  await page.getByRole('img', { name: 'Modo noche' }).click();
+  await page.getByRole('button', { name: 'Cambiar a modo noche' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   // El color cambia con transición: axe mide cuando ya terminó (verde de noche que deriva antd).
   await expect(page.getByRole('link', { name: 'Fasttrack' })).toHaveCSS(

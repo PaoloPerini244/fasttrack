@@ -24,6 +24,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { Handoff, ProgressButton, SavedPulse, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -104,10 +105,13 @@ function SettingsForm({ settings }: { settings: ReplenishmentSettings }) {
   const set = (patch: Partial<ReplenishmentSettingsData>) => {
     setDraft({ ...draft, ...patch });
   };
+  const [savedAt, setSavedAt] = useState(0);
   const next = settings.nextRunAt;
   const onSave = () => {
     save.mutate(draft, {
-      onSuccess: () => void message.success('Frecuencia guardada'),
+      onSuccess: () => {
+        setSavedAt(Date.now());
+      },
       onError: (e) => void message.error(errorMessage(e)),
     });
   };
@@ -117,6 +121,7 @@ function SettingsForm({ settings }: { settings: ReplenishmentSettings }) {
       <Flex vertical gap={12}>
         <Flex gap={12} wrap align="center">
           <Switch
+            aria-label="Pedidos automáticos"
             checked={draft.enabled}
             disabled={!canManage}
             onChange={(enabled) => {
@@ -177,10 +182,11 @@ function SettingsForm({ settings }: { settings: ReplenishmentSettings }) {
             }}
           />
           {canManage && (
-            <Button type="primary" loading={save.isPending} onClick={onSave}>
+            <ProgressButton type="primary" busy={save.isPending} onClick={onSave}>
               Guardar
-            </Button>
+            </ProgressButton>
           )}
+          <SavedPulse at={savedAt} />
         </Flex>
         <Typography.Text type="secondary">
           {next
@@ -210,60 +216,65 @@ function ItemsTab() {
           description="Cargá el proveedor principal en Catálogo y el mail del proveedor."
         />
       )}
-      <Table<ReplenishmentItem>
-        rowKey="id"
-        size="small"
-        loading={items.isPending}
-        dataSource={items.data ?? []}
-        pagination={false}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'No hay nada bajo el mínimo' }}
-        columns={[
-          {
-            title: 'Producto',
-            render: (_, r) => (
-              <Typography.Text delete={r.excluded}>
-                {r.productName} <Typography.Text type="secondary">{r.sku}</Typography.Text>
-              </Typography.Text>
-            ),
-          },
-          { title: 'Sucursal', dataIndex: 'branchName' },
-          {
-            title: 'Proveedor',
-            render: (_, r) =>
-              r.supplierEmail ? r.supplierName : <Tag color="warning">Sin proveedor con mail</Tag>,
-          },
-          { title: 'Disponible', align: 'right', render: (_, r) => fmtQty(r.available) },
-          { title: 'Ya pedido', align: 'right', render: (_, r) => fmtQty(r.onOrder) },
-          { title: 'A pedir', align: 'right', render: (_, r) => <b>{fmtQty(r.suggested)}</b> },
-          {
-            title: 'Desde',
-            render: (_, r) => dayjs(r.firstSeenAt).format('D/M HH:mm'),
-          },
-          ...(canManage
-            ? [
-                {
-                  title: '',
-                  key: 'action',
-                  render: (_: unknown, r: ReplenishmentItem) => (
-                    <Button
-                      size="small"
-                      type="link"
-                      onClick={() => {
-                        exclude.mutate(
-                          { id: r.id, excluded: !r.excluded },
-                          { onError: (e) => void message.error(errorMessage(e)) },
-                        );
-                      }}
-                    >
-                      {r.excluded ? 'Volver a sumar' : 'Sacar de este pedido'}
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <Handoff loading={items.isPending} skeleton={<TableSkeleton />}>
+        <Table<ReplenishmentItem>
+          rowKey="id"
+          size="small"
+          dataSource={items.data ?? []}
+          pagination={false}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'No hay nada bajo el mínimo' }}
+          columns={[
+            {
+              title: 'Producto',
+              render: (_, r) => (
+                <Typography.Text delete={r.excluded}>
+                  {r.productName} <Typography.Text type="secondary">{r.sku}</Typography.Text>
+                </Typography.Text>
+              ),
+            },
+            { title: 'Sucursal', dataIndex: 'branchName' },
+            {
+              title: 'Proveedor',
+              render: (_, r) =>
+                r.supplierEmail ? (
+                  r.supplierName
+                ) : (
+                  <Tag color="warning">Sin proveedor con mail</Tag>
+                ),
+            },
+            { title: 'Disponible', align: 'right', render: (_, r) => fmtQty(r.available) },
+            { title: 'Ya pedido', align: 'right', render: (_, r) => fmtQty(r.onOrder) },
+            { title: 'A pedir', align: 'right', render: (_, r) => <b>{fmtQty(r.suggested)}</b> },
+            {
+              title: 'Desde',
+              render: (_, r) => dayjs(r.firstSeenAt).format('D/M HH:mm'),
+            },
+            ...(canManage
+              ? [
+                  {
+                    title: '',
+                    key: 'action',
+                    render: (_: unknown, r: ReplenishmentItem) => (
+                      <Button
+                        size="small"
+                        type="link"
+                        onClick={() => {
+                          exclude.mutate(
+                            { id: r.id, excluded: !r.excluded },
+                            { onError: (e) => void message.error(errorMessage(e)) },
+                          );
+                        }}
+                      >
+                        {r.excluded ? 'Volver a sumar' : 'Sacar de este pedido'}
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Handoff>
     </Flex>
   );
 }
@@ -273,37 +284,38 @@ function HistoryTab() {
   return (
     <Flex vertical gap={12}>
       {orders.isError && <Alert type="error" showIcon title={errorMessage(orders.error)} />}
-      <Table<ReplenishmentOrder>
-        rowKey="id"
-        size="small"
-        loading={orders.isPending}
-        dataSource={orders.data ?? []}
-        scroll={{ x: 'max-content' }}
-        locale={{ emptyText: 'Todavía no salió ningún pedido automático' }}
-        columns={[
-          { title: 'Orden', render: (_, o) => `OC-${String(o.number).padStart(5, '0')}` },
-          { title: 'Enviado', render: (_, o) => dayjs(o.sentAt).format('D/M/YYYY HH:mm') },
-          { title: 'Proveedor', dataIndex: 'supplierName' },
-          { title: 'A', render: (_, o) => o.to ?? '—' },
-          { title: 'Sucursal', dataIndex: 'branchName' },
-          {
-            title: 'Qué',
-            render: (_, o) =>
-              o.lines.map((l) => `${l.productName} × ${fmtQty(l.quantity)}`).join(', '),
-          },
-          {
-            title: 'Mail',
-            render: (_, o) =>
-              o.mailStatus ? (
-                <Tag color={MAIL_COLORS[o.mailStatus] ?? 'default'}>
-                  {MAIL_STATUS_LABELS[o.mailStatus] ?? o.mailStatus}
-                </Tag>
-              ) : (
-                '—'
-              ),
-          },
-        ]}
-      />
+      <Handoff loading={orders.isPending} skeleton={<TableSkeleton />}>
+        <Table<ReplenishmentOrder>
+          rowKey="id"
+          size="small"
+          dataSource={orders.data ?? []}
+          scroll={{ x: 'max-content' }}
+          locale={{ emptyText: 'Todavía no salió ningún pedido automático' }}
+          columns={[
+            { title: 'Orden', render: (_, o) => `OC-${String(o.number).padStart(5, '0')}` },
+            { title: 'Enviado', render: (_, o) => dayjs(o.sentAt).format('D/M/YYYY HH:mm') },
+            { title: 'Proveedor', dataIndex: 'supplierName' },
+            { title: 'A', render: (_, o) => o.to ?? '—' },
+            { title: 'Sucursal', dataIndex: 'branchName' },
+            {
+              title: 'Qué',
+              render: (_, o) =>
+                o.lines.map((l) => `${l.productName} × ${fmtQty(l.quantity)}`).join(', '),
+            },
+            {
+              title: 'Mail',
+              render: (_, o) =>
+                o.mailStatus ? (
+                  <Tag color={MAIL_COLORS[o.mailStatus] ?? 'default'}>
+                    {MAIL_STATUS_LABELS[o.mailStatus] ?? o.mailStatus}
+                  </Tag>
+                ) : (
+                  '—'
+                ),
+            },
+          ]}
+        />
+      </Handoff>
     </Flex>
   );
 }

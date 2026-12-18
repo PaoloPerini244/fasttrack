@@ -1,5 +1,6 @@
 import type { BranchStock, StockStatus } from '@fasttrack/shared';
-import { Button, Flex, InputNumber, Table, Tag, Typography } from 'antd';
+import { Flex, InputNumber, Table, Tag, Typography } from 'antd';
+import { ProgressButton, SavedPulse } from '../craft/index.js';
 import { useState } from 'react';
 import { formatQty } from './stock-forms.js';
 
@@ -76,6 +77,7 @@ function LimitsForm({
     maxStock: branch.maxStock,
   });
   const [saving, setSaving] = useState(false);
+  const [savedAt, setSavedAt] = useState(0);
   const field = (key: keyof Limits, label: string) => (
     <InputNumber<number>
       aria-label={`${label} en ${branch.branchName}`}
@@ -102,21 +104,26 @@ function LimitsForm({
       {field('reorderPoint', 'Punto de pedido')}
       {field('maxStock', 'Máximo')}
       {canEdit && (
-        <Button
+        <ProgressButton
           size="small"
           type="primary"
           disabled={!changed}
-          loading={saving}
+          busy={saving}
           onClick={() => {
             setSaving(true);
-            void onSave(branch.branchId, limits).finally(() => {
-              setSaving(false);
-            });
+            void onSave(branch.branchId, limits)
+              .then((ok) => {
+                if (ok) setSavedAt(Date.now());
+              })
+              .finally(() => {
+                setSaving(false);
+              });
           }}
         >
           Guardar
-        </Button>
+        </ProgressButton>
       )}
+      <SavedPulse at={savedAt} />
     </Flex>
   );
 }

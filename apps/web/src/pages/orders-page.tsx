@@ -16,6 +16,8 @@ import {
   Timeline,
   Typography,
 } from 'antd';
+import { ScrollRegion } from '../components/scroll-region.js';
+import { Handoff, ProgressButton, progressFooter, TableSkeleton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -69,41 +71,43 @@ export function OrdersPage() {
           ]}
         />
       </Flex>
-      <Table<OrderSummary>
-        rowKey="id"
-        loading={orders.isLoading}
-        dataSource={orders.data ?? []}
-        scroll={{ x: 640 }}
-        locale={{ emptyText: <Empty description="No hay pedidos" /> }}
-        onRow={(o) => ({
-          onClick: () => {
-            setOpenId(o.id);
-          },
-          style: { cursor: 'pointer' },
-        })}
-        columns={[
-          { title: 'Pedido', dataIndex: 'number', render: (n: number) => `#${n}` },
-          {
-            title: 'Cliente',
-            render: (_, o) => (
-              <Flex vertical>
-                <span>{o.customerName ?? 'Sin nombre'}</span>
-              </Flex>
-            ),
-          },
-          { title: 'Zona', dataIndex: 'zone' },
-          { title: 'Total', dataIndex: 'total', align: 'right', render: money },
-          {
-            title: 'Estado',
-            render: (_, o) => statusTag(o.status),
-          },
-          {
-            title: 'Actualizado',
-            dataIndex: 'updatedAt',
-            render: (d: Date) => dayjs(d).format('DD/MM HH:mm'),
-          },
-        ]}
-      />
+      <Handoff loading={orders.isLoading} skeleton={<TableSkeleton />}>
+        <ScrollRegion label="Pedidos" minWidth={640}>
+          <Table<OrderSummary>
+            rowKey="id"
+            dataSource={orders.data ?? []}
+            locale={{ emptyText: <Empty description="No hay pedidos" /> }}
+            onRow={(o) => ({
+              onClick: () => {
+                setOpenId(o.id);
+              },
+              style: { cursor: 'pointer' },
+            })}
+            columns={[
+              { title: 'Pedido', dataIndex: 'number', render: (n: number) => `#${n}` },
+              {
+                title: 'Cliente',
+                render: (_, o) => (
+                  <Flex vertical>
+                    <span>{o.customerName ?? 'Sin nombre'}</span>
+                  </Flex>
+                ),
+              },
+              { title: 'Zona', dataIndex: 'zone' },
+              { title: 'Total', dataIndex: 'total', align: 'right', render: money },
+              {
+                title: 'Estado',
+                render: (_, o) => statusTag(o.status),
+              },
+              {
+                title: 'Actualizado',
+                dataIndex: 'updatedAt',
+                render: (d: Date) => dayjs(d).format('DD/MM HH:mm'),
+              },
+            ]}
+          />
+        </ScrollRegion>
+      </Handoff>
       {openId && (
         <OrderDrawer
           id={openId}
@@ -129,9 +133,12 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const data = order.data;
 
-  const run = (a: OrderAction, done: string) => {
+  const run = (a: OrderAction, done: string, after?: () => void) => {
     action.mutate(a, {
-      onSuccess: () => void message.success(done),
+      onSuccess: () => {
+        void message.success(done);
+        after?.();
+      },
       onError: (e) => void message.error(errorMessage(e)),
     });
   };
@@ -218,10 +225,11 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
               {steps
                 .filter((s) => s.from.includes(data.status))
                 .map((s) => (
-                  <Button
+                  <ProgressButton
                     key={s.kind}
                     type={s.kind === 'deliver' ? 'primary' : 'default'}
-                    loading={action.isPending}
+                    busy={action.isPending && action.variables.kind === s.kind}
+                    disabled={action.isPending && action.variables.kind !== s.kind}
                     onClick={() => {
                       run(
                         { kind: s.kind },
@@ -230,7 +238,7 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
                     }}
                   >
                     {s.label}
-                  </Button>
+                  </ProgressButton>
                 ))}
               {cancellable.includes(data.status) && (
                 <Button
@@ -269,19 +277,24 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       <Modal
         open={asking !== null}
         title={asking?.title}
-        okText="Confirmar"
         cancelText="Volver"
-        okButtonProps={{ disabled: reason.trim().length < 3, loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setReason('');
         }}
-        onOk={() => {
-          if (!asking) return;
-          run(asking.run(reason.trim()), 'Listo: se le avisa al cliente');
-          setAsking(null);
-          setReason('');
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Confirmar',
+          danger: true,
+          disabled: reason.trim().length < 3,
+          onOk: () => {
+            if (!asking) return;
+            run(asking.run(reason.trim()), 'Listo: se le avisa al cliente', () => {
+              setAsking(null);
+              setReason('');
+            });
+          },
+        })}
       >
         <Input.TextArea
           aria-label="Motivo"

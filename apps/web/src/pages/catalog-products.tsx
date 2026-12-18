@@ -28,6 +28,13 @@ import {
   Typography,
   Upload,
 } from 'antd';
+import {
+  confirmHold,
+  Handoff,
+  ProgressButton,
+  progressFooter,
+  TableSkeleton,
+} from '../craft/index.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -151,75 +158,83 @@ export function ProductsTab() {
         <Typography.Text type="secondary">Encontrado por código exacto</Typography.Text>
       )}
       {products.isError && <Alert type="error" showIcon title={errorMessage(products.error)} />}
-      <Table<CatalogProduct>
-        rowKey="id"
-        loading={products.isFetching}
-        dataSource={products.data?.items}
-        scroll={{ x: 900 }}
-        pagination={{
-          current: query.page ?? 1,
-          pageSize: query.pageSize ?? 20,
-          total: products.data?.total ?? 0,
-          showSizeChanger: true,
-          showTotal: (total) => `${total} productos`,
-        }}
-        onChange={(p) => {
-          setQuery((q) => ({ ...q, page: p.current ?? 1, pageSize: p.pageSize ?? 20 }));
-        }}
-        columns={[
-          { title: 'SKU', dataIndex: 'sku', width: 120 },
-          {
-            title: 'Nombre',
-            dataIndex: 'name',
-            render: (name: string, p) => (
-              <Button
-                type="link"
-                style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }}
-                onClick={() => {
-                  setOpen(p.id);
-                }}
-              >
-                {name}
-              </Button>
-            ),
-          },
-          { title: 'Categoría', dataIndex: 'categoryName', render: (c: string | null) => c ?? '—' },
-          { title: 'Marca', dataIndex: 'brandName', render: (b: string | null) => b ?? '—' },
-          {
-            title: 'Unidad',
-            dataIndex: 'unit',
-            render: (u: Product['unit'], p) => (
-              <>
-                {PRODUCT_UNIT_LABELS[u]}
-                {p.isWeighable && <Tag style={{ marginInlineStart: 8 }}>Pesable · PLU {p.plu}</Tag>}
-              </>
-            ),
-          },
-          {
-            title: 'Precio',
-            dataIndex: 'price',
-            align: 'end',
-            render: (n: number | null) => formatMoney(n),
-          },
-          {
-            title: 'Disponible',
-            dataIndex: 'available',
-            align: 'end',
-            render: (n: number, p) => availableCell(n, p.stockStatus),
-          },
-          {
-            title: 'Códigos',
-            dataIndex: 'barcodes',
-            render: (codes: string[]) =>
-              codes.length === 0
-                ? '—'
-                : codes.length === 1
-                  ? codes[0]
-                  : `${codes[0]} +${codes.length - 1}`,
-          },
-          { title: 'Estado', dataIndex: 'isActive', render: activeTag },
-        ]}
-      />
+      <Handoff loading={products.isPending} skeleton={<TableSkeleton />}>
+        <Table<CatalogProduct>
+          rowKey="id"
+          loading={products.isFetching}
+          dataSource={products.data?.items}
+          scroll={{ x: 900 }}
+          pagination={{
+            current: query.page ?? 1,
+            pageSize: query.pageSize ?? 20,
+            total: products.data?.total ?? 0,
+            showSizeChanger: true,
+            showTotal: (total) => `${total} productos`,
+          }}
+          onChange={(p) => {
+            setQuery((q) => ({ ...q, page: p.current ?? 1, pageSize: p.pageSize ?? 20 }));
+          }}
+          columns={[
+            { title: 'SKU', dataIndex: 'sku', width: 120 },
+            {
+              title: 'Nombre',
+              dataIndex: 'name',
+              render: (name: string, p) => (
+                <Button
+                  type="link"
+                  style={{ padding: 0, height: 'auto', whiteSpace: 'normal', textAlign: 'start' }}
+                  onClick={() => {
+                    setOpen(p.id);
+                  }}
+                >
+                  {name}
+                </Button>
+              ),
+            },
+            {
+              title: 'Categoría',
+              dataIndex: 'categoryName',
+              render: (c: string | null) => c ?? '—',
+            },
+            { title: 'Marca', dataIndex: 'brandName', render: (b: string | null) => b ?? '—' },
+            {
+              title: 'Unidad',
+              dataIndex: 'unit',
+              render: (u: Product['unit'], p) => (
+                <>
+                  {PRODUCT_UNIT_LABELS[u]}
+                  {p.isWeighable && (
+                    <Tag style={{ marginInlineStart: 8 }}>Pesable · PLU {p.plu}</Tag>
+                  )}
+                </>
+              ),
+            },
+            {
+              title: 'Precio',
+              dataIndex: 'price',
+              align: 'end',
+              render: (n: number | null) => formatMoney(n),
+            },
+            {
+              title: 'Disponible',
+              dataIndex: 'available',
+              align: 'end',
+              render: (n: number, p) => availableCell(n, p.stockStatus),
+            },
+            {
+              title: 'Códigos',
+              dataIndex: 'barcodes',
+              render: (codes: string[]) =>
+                codes.length === 0
+                  ? '—'
+                  : codes.length === 1
+                    ? codes[0]
+                    : `${codes[0]} +${codes.length - 1}`,
+            },
+            { title: 'Estado', dataIndex: 'isActive', render: activeTag },
+          ]}
+        />
+      </Handoff>
       {open && (
         <ProductDrawer
           productId={open === 'new' ? null : open}
@@ -389,9 +404,9 @@ function ProductForm({
         </Form.Item>
       </Flex>
       {canManage && (
-        <Button type="primary" htmlType="submit" loading={save.isPending}>
+        <ProgressButton type="primary" htmlType="submit" busy={save.isPending}>
           {product ? 'Guardar cambios' : 'Crear producto'}
-        </Button>
+        </ProgressButton>
       )}
     </Form>
   );
@@ -404,7 +419,7 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
   const canAdjust = useCan('stock.adjust');
   const priceLists = usePriceLists();
   const suppliers = useSuppliers();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [code, setCode] = useState('');
   const [factor, setFactor] = useState<number | null>(1);
   const [term, setTerm] = useState('');
@@ -446,9 +461,14 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
                       danger
                       icon={<DeleteOutlined />}
                       aria-label={`Quitar ${b.code}`}
-                      onClick={() =>
-                        void run(changes.removeBarcode.mutateAsync(b.id), 'Código quitado')
-                      }
+                      onClick={() => {
+                        confirmHold(modal, {
+                          title: `¿Quitar el código ${b.code}?`,
+                          okText: 'Quitar',
+                          onConfirm: () =>
+                            void run(changes.removeBarcode.mutateAsync(b.id), 'Código quitado'),
+                        });
+                      }}
                     >
                       Quitar
                     </Button>
@@ -616,12 +636,17 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
                         danger
                         icon={<DeleteOutlined />}
                         aria-label={`Quitar ${s.supplierName}`}
-                        onClick={() =>
-                          void run(
-                            changes.removeSupplier.mutateAsync(s.supplierId),
-                            'Proveedor quitado',
-                          )
-                        }
+                        onClick={() => {
+                          confirmHold(modal, {
+                            title: `¿Quitar a ${s.supplierName} de este producto?`,
+                            okText: 'Quitar',
+                            onConfirm: () =>
+                              void run(
+                                changes.removeSupplier.mutateAsync(s.supplierId),
+                                'Proveedor quitado',
+                              ),
+                          });
+                        }}
                       >
                         Quitar
                       </Button>
@@ -797,11 +822,13 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       title="Importar catálogo (CSV)"
-      okText="Importar"
       cancelText="Cancelar"
-      okButtonProps={{ disabled: !file }}
-      confirmLoading={importCsv.isPending}
-      onOk={() => void onOk()}
+      footer={progressFooter({
+        busy: importCsv.isPending,
+        okText: 'Importar',
+        onOk: () => void onOk(),
+        disabled: !file,
+      })}
       onCancel={onClose}
       destroyOnHidden
     >

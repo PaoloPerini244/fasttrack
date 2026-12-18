@@ -1,5 +1,6 @@
 import { RECEIPT_ISSUES, type SupplierReceipt } from '@fasttrack/shared';
 import { App, Button, Card, Empty, Flex, List, Tag, Typography } from 'antd';
+import { confirmHold, ProgressButton } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { errorMessage } from '../api/client.js';
 import { useResolveDraft, useSupplierDrafts } from '../api/operations.js';
@@ -19,7 +20,7 @@ function confirmable(d: SupplierReceipt) {
 export function SupplierDrafts({ canReceive }: { canReceive: boolean }) {
   const drafts = useSupplierDrafts();
   const resolve = useResolveDraft();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   if (!drafts.data?.length) {
     return (
       <Empty
@@ -67,21 +68,29 @@ export function SupplierDrafts({ canReceive }: { canReceive: boolean }) {
             actions={
               canReceive
                 ? [
-                    <Button
+                    <ProgressButton
                       key="ok"
                       type="primary"
                       disabled={!confirmable(d)}
-                      loading={resolve.isPending}
+                      busy={resolve.isPending}
                       onClick={() => {
                         run(d, true);
                       }}
                     >
                       Confirmar
-                    </Button>,
+                    </ProgressButton>,
                     <Button
                       key="no"
+                      danger
                       onClick={() => {
-                        run(d, false);
+                        confirmHold(modal, {
+                          title: `¿Descartar la recepción de ${d.supplierName}?`,
+                          content: 'No se registra nada en el stock.',
+                          okText: 'Descartar',
+                          onConfirm: () => {
+                            run(d, false);
+                          },
+                        });
                       }}
                     >
                       Descartar

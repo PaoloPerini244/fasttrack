@@ -15,6 +15,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
+import { Handoff, progressFooter, SearchExpand, TableSkeleton } from '../craft/index.js';
 import { useState, type ReactNode } from 'react';
 import { useCan } from '../api/auth.js';
 import {
@@ -101,15 +102,7 @@ function NamedTab<T extends Named>({
   return (
     <Flex vertical gap="middle">
       <Flex gap="small" wrap justify="space-between">
-        <Input.Search
-          aria-label={`Filtrar ${noun}`}
-          placeholder="Filtrar por nombre"
-          allowClear
-          style={{ maxWidth: 320 }}
-          onChange={(e) => {
-            setFilter(e.target.value);
-          }}
-        />
+        <SearchExpand placeholder={`Filtrar ${noun}`} onSearch={setFilter} />
         {canManage && (
           <Button
             type="primary"
@@ -122,47 +115,50 @@ function NamedTab<T extends Named>({
           </Button>
         )}
       </Flex>
-      <Table<T>
-        rowKey="id"
-        loading={loading}
-        dataSource={shown}
-        pagination={{ pageSize: 20, hideOnSinglePage: true }}
-        scroll={{ x: 560 }}
-        columns={[
-          { title: 'Nombre', dataIndex: 'name' },
-          ...extraColumns,
-          { title: 'Estado', dataIndex: 'isActive', render: activeTag },
-          ...(canManage
-            ? [
-                {
-                  title: 'Acciones',
-                  key: 'acciones',
-                  render: (_: unknown, r: T) => (
-                    <Button
-                      size="small"
-                      aria-label={`Editar ${r.name}`}
-                      onClick={() => {
-                        setEditing(r);
-                      }}
-                    >
-                      Editar
-                    </Button>
-                  ),
-                },
-              ]
-            : []),
-        ]}
-      />
+      <Handoff loading={loading} skeleton={<TableSkeleton />}>
+        <Table<T>
+          rowKey="id"
+          dataSource={shown}
+          pagination={{ pageSize: 20, hideOnSinglePage: true }}
+          scroll={{ x: 560 }}
+          columns={[
+            { title: 'Nombre', dataIndex: 'name' },
+            ...extraColumns,
+            { title: 'Estado', dataIndex: 'isActive', render: activeTag },
+            ...(canManage
+              ? [
+                  {
+                    title: 'Acciones',
+                    key: 'acciones',
+                    render: (_: unknown, r: T) => (
+                      <Button
+                        size="small"
+                        aria-label={`Editar ${r.name}`}
+                        onClick={() => {
+                          setEditing(r);
+                        }}
+                      >
+                        Editar
+                      </Button>
+                    ),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      </Handoff>
       {editing && (
         <Modal
           open
           title={editing === 'new' ? `Agregar ${noun}` : `Editar ${editing.name}`}
-          okText="Guardar"
           cancelText="Cancelar"
-          confirmLoading={save.isPending}
-          onOk={() => {
-            form.submit();
-          }}
+          footer={progressFooter({
+            busy: save.isPending,
+            okText: 'Guardar',
+            onOk: () => {
+              form.submit();
+            },
+          })}
           onCancel={() => {
             setEditing(null);
           }}
