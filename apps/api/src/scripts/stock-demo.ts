@@ -107,12 +107,12 @@ try {
   const linked = await sql`
     insert into supplier_products (tenant_id, supplier_id, product_id, last_cost, is_preferred)
     select distinct on (p.id) p.tenant_id, ${supplier.id}::uuid, p.id,
-           round(pr.price * 0.6, 2), true
+           (select round(pr.price * 0.6, 2) from prices pr
+              join price_lists pl on pl.id = pr.price_list_id and pl.is_default
+            where pr.product_id = p.id and pr.valid_to is null limit 1), true
     from products p
     join product_branch_settings pbs on pbs.product_id = p.id and pbs.tenant_id = p.tenant_id
       and pbs.is_active and pbs.min_stock > 0
-    join prices pr on pr.product_id = p.id and pr.valid_to is null
-    join price_lists pl on pl.id = pr.price_list_id and pl.is_default
     where p.tenant_id = ${tenant.id} and p.is_active
       and not exists (select 1 from supplier_products sp where sp.product_id = p.id)
     on conflict do nothing`.execute(db);
