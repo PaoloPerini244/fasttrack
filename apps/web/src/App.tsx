@@ -1,5 +1,5 @@
 import type { Permission } from '@fasttrack/shared';
-import { Alert, Flex, Spin } from 'antd';
+import { Alert, Skeleton, Spin } from 'antd';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router';
 import { useMe } from './api/auth.js';
@@ -26,9 +26,10 @@ function PanelLayout() {
   const me = useMe();
   if (me.isPending) {
     return (
-      <Flex align="center" justify="center" style={{ minHeight: '100vh' }}>
-        <Spin description="Cargando" />
-      </Flex>
+      // Esqueleto con la forma del panel mientras llega la sesión (en vez de un spinner).
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 24 }} aria-busy="true">
+        <Skeleton active title={{ width: 240 }} paragraph={{ rows: 8 }} />
+      </div>
     );
   }
   if (me.isError) {

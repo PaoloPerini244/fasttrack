@@ -69,7 +69,12 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     }),
     [mode],
   );
-  const themeConfig = useMemo(() => buildTheme(mode), [mode]);
+  // Con reduced motion (y en los E2E) antd tampoco anima: sus popups quedan quietos y en su lugar.
+  const [reducedMotion] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const themeConfig = useMemo(() => {
+    const config = buildTheme(mode);
+    return reducedMotion ? { ...config, token: { ...config.token, motion: false } } : config;
+  }, [mode, reducedMotion]);
 
   return (
     <ThemeModeContext.Provider value={value}>

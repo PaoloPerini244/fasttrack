@@ -11,7 +11,8 @@ export default defineConfig({
   workers,
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? 'github' : 'list',
-  use: { baseURL: 'http://localhost:5180', trace: 'retain-on-failure' },
+  // Animaciones apagadas: los popups de antd quedan quietos y en su lugar.
+  use: { baseURL: 'http://localhost:5180', trace: 'retain-on-failure', reducedMotion: 'reduce' },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: [
     {

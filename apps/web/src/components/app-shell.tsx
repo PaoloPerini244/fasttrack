@@ -26,7 +26,7 @@ import {
   Grid,
   Layout,
   Menu,
-  Segmented,
+  Tooltip,
   Typography,
   theme,
   type MenuProps,
@@ -34,10 +34,10 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { useLogout, useMe } from '../api/auth.js';
+import { Reveal, SwapIcon, useGlidePill } from '../craft/index.js';
 import { useReservationsSummary } from '../api/reservations.js';
 import { isNewReservation, openCount } from '../pages/reservations-view.js';
 import { useThemeMode } from '../theme-mode.js';
-import type { ThemeMode } from '../theme.js';
 
 type MenuItems = NonNullable<MenuProps['items']>;
 
@@ -104,6 +104,8 @@ export function AppShell({
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const reservations = useReservationAlerts(me?.permissions.includes('orders.read') ?? false);
+  const { mode } = useThemeMode();
+  const railRef = useRef<HTMLDivElement>(null);
 
   const items: MenuItems = (me ? NAV : [])
     .filter((n) => !n.permission || me?.permissions.includes(n.permission))
@@ -121,6 +123,7 @@ export function AppShell({
         ),
     }));
   const selectedKey = NAV.find((n) => n.key !== '/' && pathname.startsWith(n.key))?.key ?? '/';
+  const pill = useGlidePill(railRef, [selectedKey, mode, isMobile, items.length, reservations]);
   const menu = items.length > 0 && (
     <Menu
       mode="inline"
@@ -194,11 +197,24 @@ export function AppShell({
               borderRight: `1px solid ${token.colorBorderSecondary}`,
             }}
           >
-            <nav aria-label="Menú principal">{menu}</nav>
+            <nav
+              ref={railRef}
+              aria-label="Menú principal"
+              className="craft-rail"
+              style={{ ['--craft-pill-bg' as string]: token.colorFillSecondary }}
+            >
+              {pill && (
+                <span className="craft-pill" style={{ top: pill.top, height: pill.height }} />
+              )}
+              {menu}
+            </nav>
           </Layout.Sider>
         )}
         <Layout.Content style={{ padding: isMobile ? 16 : 24, minWidth: 0 }}>
-          <div style={{ maxWidth, margin: '0 auto' }}>{children}</div>
+          <div style={{ maxWidth, margin: '0 auto' }}>
+            {/* Cada pantalla entra destapándose (reveal con máscara). */}
+            <Reveal key={pathname}>{children}</Reveal>
+          </div>
         </Layout.Content>
       </Layout>
       {menu && isMobile && (
@@ -219,21 +235,24 @@ export function AppShell({
   );
 }
 
-/** Sol y luna: modo día o noche. */
+/** Sol y luna: un botón que alterna el modo, con crossfade del ícono. */
 function ThemeSwitch() {
   const { mode, setMode } = useThemeMode();
+  const dark = mode === 'dark';
+  const label = dark ? 'Cambiar a modo día' : 'Cambiar a modo noche';
   return (
-    <Segmented<ThemeMode>
-      size="small"
-      aria-label="Modo de color"
-      value={mode}
-      onChange={setMode}
-      options={[
-        { value: 'light', icon: <SunOutlined aria-label="Modo día" />, tooltip: 'Modo día' },
-        { value: 'dark', icon: <MoonOutlined aria-label="Modo noche" />, tooltip: 'Modo noche' },
-      ]}
-      style={{ flexShrink: 0, marginInlineStart: 'auto' }}
-    />
+    <Tooltip title={label}>
+      <Button
+        type="text"
+        shape="circle"
+        aria-label={label}
+        icon={<SwapIcon swapKey={mode}>{dark ? <SunOutlined /> : <MoonOutlined />}</SwapIcon>}
+        onClick={() => {
+          setMode(dark ? 'light' : 'dark');
+        }}
+        style={{ flexShrink: 0, marginInlineStart: 'auto' }}
+      />
+    </Tooltip>
   );
 }
 
