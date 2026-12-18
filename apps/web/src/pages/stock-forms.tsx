@@ -8,6 +8,7 @@ import {
   type Transfer,
 } from '@fasttrack/shared';
 import { App, Form, Input, InputNumber, Modal, Select, Table, Typography } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import { useState } from 'react';
 import { useMe } from '../api/auth.js';
 import { useProducts } from '../api/catalog.js';
@@ -140,12 +141,14 @@ export function MovementModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       title="Registrar movimiento"
-      okText="Registrar"
       cancelText="Cancelar"
-      confirmLoading={record.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: record.isPending,
+        okText: 'Registrar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >
@@ -282,12 +285,14 @@ export function AdjustModal({ balance, onClose }: { balance: StockBalance; onClo
     <Modal
       open
       title="Ajustar stock"
-      okText="Ajustar"
       cancelText="Cancelar"
-      confirmLoading={record.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: record.isPending,
+        okText: 'Ajustar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >
@@ -366,12 +371,14 @@ export function TransferModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       title="Nueva transferencia"
-      okText="Enviar"
       cancelText="Cancelar"
-      confirmLoading={send.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: send.isPending,
+        okText: 'Enviar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >
@@ -443,10 +450,12 @@ export function ReceiveModal({ transfer, onClose }: { transfer: Transfer; onClos
     <Modal
       open
       title={`Recibir de ${transfer.fromName}`}
-      okText="Recibir"
       cancelText="Cancelar"
-      confirmLoading={receive.isPending}
-      onOk={() => void onOk()}
+      footer={progressFooter({
+        busy: receive.isPending,
+        okText: 'Recibir',
+        onOk: () => void onOk(),
+      })}
       onCancel={onClose}
       destroyOnHidden
     >

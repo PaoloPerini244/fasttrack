@@ -28,6 +28,7 @@ import {
   Typography,
   Upload,
 } from 'antd';
+import { confirmHold, progressFooter } from '../craft/index.js';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -404,7 +405,7 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
   const canAdjust = useCan('stock.adjust');
   const priceLists = usePriceLists();
   const suppliers = useSuppliers();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [code, setCode] = useState('');
   const [factor, setFactor] = useState<number | null>(1);
   const [term, setTerm] = useState('');
@@ -446,9 +447,14 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
                       danger
                       icon={<DeleteOutlined />}
                       aria-label={`Quitar ${b.code}`}
-                      onClick={() =>
-                        void run(changes.removeBarcode.mutateAsync(b.id), 'Código quitado')
-                      }
+                      onClick={() => {
+                        confirmHold(modal, {
+                          title: `¿Quitar el código ${b.code}?`,
+                          okText: 'Quitar',
+                          onConfirm: () =>
+                            void run(changes.removeBarcode.mutateAsync(b.id), 'Código quitado'),
+                        });
+                      }}
                     >
                       Quitar
                     </Button>
@@ -616,12 +622,17 @@ function ProductExtras({ product, canManage }: { product: ProductDetail; canMana
                         danger
                         icon={<DeleteOutlined />}
                         aria-label={`Quitar ${s.supplierName}`}
-                        onClick={() =>
-                          void run(
-                            changes.removeSupplier.mutateAsync(s.supplierId),
-                            'Proveedor quitado',
-                          )
-                        }
+                        onClick={() => {
+                          confirmHold(modal, {
+                            title: `¿Quitar a ${s.supplierName} de este producto?`,
+                            okText: 'Quitar',
+                            onConfirm: () =>
+                              void run(
+                                changes.removeSupplier.mutateAsync(s.supplierId),
+                                'Proveedor quitado',
+                              ),
+                          });
+                        }}
                       >
                         Quitar
                       </Button>
@@ -797,11 +808,13 @@ function ImportModal({ onClose }: { onClose: () => void }) {
     <Modal
       open
       title="Importar catálogo (CSV)"
-      okText="Importar"
       cancelText="Cancelar"
-      okButtonProps={{ disabled: !file }}
-      confirmLoading={importCsv.isPending}
-      onOk={() => void onOk()}
+      footer={progressFooter({
+        busy: importCsv.isPending,
+        okText: 'Importar',
+        onOk: () => void onOk(),
+        disabled: !file,
+      })}
       onCancel={onClose}
       destroyOnHidden
     >

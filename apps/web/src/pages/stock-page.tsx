@@ -17,6 +17,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
+import { confirmHold } from '../craft/index.js';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { useCan } from '../api/auth.js';
@@ -296,7 +297,7 @@ function KardexTab({
   const askReverse = (entry: KardexEntry) => {
     let reason = '';
     const key = newIdempotencyKey();
-    void modal.confirm({
+    confirmHold(modal, {
       title: 'Revertir la operación',
       content: (
         <Flex vertical gap="small">
@@ -314,18 +315,14 @@ function KardexTab({
       ),
       okText: 'Revertir',
       cancelText: 'Cancelar',
-      onOk: async () => {
-        try {
-          await reverse.mutateAsync({
-            operationId: entry.operationId,
-            idempotencyKey: key,
-            reason,
-          });
-          message.success('Operación revertida');
-        } catch (err) {
-          message.error(errorMessage(err));
-          throw err;
-        }
+      onConfirm: () => {
+        reverse.mutate(
+          { operationId: entry.operationId, idempotencyKey: key, reason },
+          {
+            onSuccess: () => void message.success('Operación revertida'),
+            onError: (err) => void message.error(errorMessage(err)),
+          },
+        );
       },
     });
   };

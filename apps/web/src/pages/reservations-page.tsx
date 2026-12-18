@@ -21,6 +21,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -358,19 +359,21 @@ function ReservationDrawer({
       <Modal
         open={asking === 'pickup-partial'}
         title="¿Cuánto se llevó?"
-        okText="Registrar retiro"
         cancelText="Volver"
-        okButtonProps={{ loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setTaken({});
         }}
-        onOk={() => {
-          run(
-            partial ? { kind: 'pickup', lines: partial } : { kind: 'pickup' },
-            'Retirado: venta registrada y el resto liberado',
-          );
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Registrar retiro',
+          onOk: () => {
+            run(
+              partial ? { kind: 'pickup', lines: partial } : { kind: 'pickup' },
+              'Retirado: venta registrada y el resto liberado',
+            );
+          },
+        })}
       >
         <Flex vertical gap="small">
           <Typography.Text type="secondary">
@@ -396,20 +399,23 @@ function ReservationDrawer({
       <Modal
         open={asking === 'extend' || asking === 'reactivate'}
         title={asking === 'reactivate' ? 'Reactivar la reserva' : 'Extender la reserva'}
-        okText={asking === 'reactivate' ? 'Reactivar' : 'Extender'}
         cancelText="Volver"
-        okButtonProps={{ disabled: newDay === null, loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setNewDay(null);
         }}
-        onOk={() => {
-          if (!newDay || (asking !== 'extend' && asking !== 'reactivate')) return;
-          run(
-            { kind: asking, scheduledFor: newDay },
-            asking === 'reactivate' ? 'Reserva reactivada' : 'Reserva extendida',
-          );
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: asking === 'reactivate' ? 'Reactivar' : 'Extender',
+          disabled: newDay === null,
+          onOk: () => {
+            if (!newDay || (asking !== 'extend' && asking !== 'reactivate')) return;
+            run(
+              { kind: asking, scheduledFor: newDay },
+              asking === 'reactivate' ? 'Reserva reactivada' : 'Reserva extendida',
+            );
+          },
+        })}
       >
         <Flex vertical gap="small">
           {asking === 'reactivate' && (
@@ -434,20 +440,20 @@ function ReservationDrawer({
       <Modal
         open={asking === 'release'}
         title="Liberar la reserva"
-        okText="Liberar"
         cancelText="Volver"
-        okButtonProps={{
-          danger: true,
-          disabled: reason.trim().length < 3,
-          loading: action.isPending,
-        }}
         onCancel={() => {
           setAsking(null);
           setReason('');
         }}
-        onOk={() => {
-          run({ kind: 'release', reason: reason.trim() }, 'Reserva liberada: el stock volvió');
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Liberar',
+          danger: true,
+          disabled: reason.trim().length < 3,
+          onOk: () => {
+            run({ kind: 'release', reason: reason.trim() }, 'Reserva liberada: el stock volvió');
+          },
+        })}
       >
         <Input.TextArea
           aria-label="Motivo"

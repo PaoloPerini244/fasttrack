@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type FC,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
@@ -638,5 +639,35 @@ export function SavedPulse({ at }: { at: number }) {
     <Typography.Text key={at} type="secondary" className="craft-pulse-text" role="status">
       <CheckOutlined /> Guardado
     </Typography.Text>
+  );
+}
+
+/* Pie de modal con button to progress: Cancelar + el botón de aceptar que se vuelve su barra de avance. */
+export function progressFooter({
+  busy,
+  okText,
+  onOk,
+  disabled,
+  danger,
+}: {
+  busy: boolean;
+  okText: ReactNode;
+  onOk: () => void;
+  disabled?: boolean;
+  danger?: boolean;
+}) {
+  return (_: ReactNode, { CancelBtn }: { CancelBtn: FC }) => (
+    <>
+      <CancelBtn />
+      <ProgressButton
+        type="primary"
+        danger={danger ?? false}
+        disabled={disabled ?? false}
+        busy={busy}
+        onClick={onOk}
+      >
+        {okText}
+      </ProgressButton>
+    </>
   );
 }

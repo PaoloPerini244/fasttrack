@@ -20,6 +20,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import { useState } from 'react';
 import { useBranches, useLocations, useSaveBranch, useSaveLocation } from '../api/admin.js';
 import { useCan } from '../api/auth.js';
@@ -185,12 +186,14 @@ function BranchModal({ branch, onClose }: { branch: Branch | null; onClose: () =
     <Modal
       open
       title={branch ? `Editar ${branch.name}` : 'Nueva sucursal'}
-      okText="Guardar"
       cancelText="Cancelar"
-      confirmLoading={save.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: save.isPending,
+        okText: 'Guardar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >
@@ -251,12 +254,14 @@ function LocationModal({
     <Modal
       open
       title={location ? `Editar ${location.name}` : 'Nueva ubicación'}
-      okText="Guardar"
       cancelText="Cancelar"
-      confirmLoading={save.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: save.isPending,
+        okText: 'Guardar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >

@@ -13,6 +13,7 @@ import {
   Tag,
   Typography,
 } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import { useState } from 'react';
 import { useBranches, useSaveUser, useUsers } from '../api/admin.js';
 import { useMe } from '../api/auth.js';
@@ -147,12 +148,14 @@ function UserModal({
     <Modal
       open
       title={user ? `Editar ${user.name}` : 'Nuevo usuario'}
-      okText="Guardar"
       cancelText="Cancelar"
-      confirmLoading={save.isPending}
-      onOk={() => {
-        form.submit();
-      }}
+      footer={progressFooter({
+        busy: save.isPending,
+        okText: 'Guardar',
+        onOk: () => {
+          form.submit();
+        },
+      })}
       onCancel={onClose}
       destroyOnHidden
     >

@@ -15,6 +15,7 @@ import {
   Typography,
   type TableColumnsType,
 } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import { useState, type ReactNode } from 'react';
 import { useCan } from '../api/auth.js';
 import {
@@ -157,12 +158,14 @@ function NamedTab<T extends Named>({
         <Modal
           open
           title={editing === 'new' ? `Agregar ${noun}` : `Editar ${editing.name}`}
-          okText="Guardar"
           cancelText="Cancelar"
-          confirmLoading={save.isPending}
-          onOk={() => {
-            form.submit();
-          }}
+          footer={progressFooter({
+            busy: save.isPending,
+            okText: 'Guardar',
+            onOk: () => {
+              form.submit();
+            },
+          })}
           onCancel={() => {
             setEditing(null);
           }}

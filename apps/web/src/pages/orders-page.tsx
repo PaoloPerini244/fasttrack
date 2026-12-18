@@ -16,6 +16,7 @@ import {
   Timeline,
   Typography,
 } from 'antd';
+import { progressFooter } from '../craft/index.js';
 import dayjs from 'dayjs';
 import { useState } from 'react';
 import { useCan } from '../api/auth.js';
@@ -129,9 +130,12 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
   const [reason, setReason] = useState('');
   const data = order.data;
 
-  const run = (a: OrderAction, done: string) => {
+  const run = (a: OrderAction, done: string, after?: () => void) => {
     action.mutate(a, {
-      onSuccess: () => void message.success(done),
+      onSuccess: () => {
+        void message.success(done);
+        after?.();
+      },
       onError: (e) => void message.error(errorMessage(e)),
     });
   };
@@ -269,19 +273,24 @@ function OrderDrawer({ id, onClose }: { id: string; onClose: () => void }) {
       <Modal
         open={asking !== null}
         title={asking?.title}
-        okText="Confirmar"
         cancelText="Volver"
-        okButtonProps={{ disabled: reason.trim().length < 3, loading: action.isPending }}
         onCancel={() => {
           setAsking(null);
           setReason('');
         }}
-        onOk={() => {
-          if (!asking) return;
-          run(asking.run(reason.trim()), 'Listo: se le avisa al cliente');
-          setAsking(null);
-          setReason('');
-        }}
+        footer={progressFooter({
+          busy: action.isPending,
+          okText: 'Confirmar',
+          danger: true,
+          disabled: reason.trim().length < 3,
+          onOk: () => {
+            if (!asking) return;
+            run(asking.run(reason.trim()), 'Listo: se le avisa al cliente', () => {
+              setAsking(null);
+              setReason('');
+            });
+          },
+        })}
       >
         <Input.TextArea
           aria-label="Motivo"
