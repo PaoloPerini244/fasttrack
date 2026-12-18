@@ -116,6 +116,15 @@ describe('detrás del Worker de Cloudflare', () => {
     expect(me.status).toBe(401);
   });
 
+  it('la baja de los mails de la demo no pide sesión (la usa el enlace del mail)', async () => {
+    const res = await request(app)
+      .post('/v1/demo/mail/unsubscribe')
+      .set('X-Proxy-Secret', secret)
+      .send({ token: 'corto' });
+    // Sin sesión no da 401: llega a la ruta, que valida el token.
+    expect(res.status).toBe(422);
+  });
+
   it('sin DEMO_VIEWER_EMAIL no existe la entrada a la demo', async () => {
     const res = await request(app).post('/v1/auth/demo').set('X-Proxy-Secret', secret).send({});
     // Cae en las rutas que piden sesión: no hay sesión de demo que obtener.

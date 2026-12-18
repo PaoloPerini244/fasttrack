@@ -151,6 +151,8 @@ export function createApp({
   app.use(DEMO_CHAT_PATH, demoChatRoutes(demoChatDeps));
   app.use(DEMO_CATALOG_PATH, demoCatalogRoutes(db, demoTenantSlug));
   app.use(DEMO_BUSINESS_VIEW_PATH, demoBusinessViewRoutes(db, demoTenantSlug));
+  // Baja de los mails de la demo: sin sesión, antes de las rutas de /v1 que la piden.
+  app.use('/v1/demo/mail', demoMailUnsubscribeRoutes(db));
   app.use('/v1/users', userRoutes(db));
   app.use('/v1', branchRoutes(db));
   app.use('/v1/catalog', catalogRoutes(db));
@@ -160,7 +162,6 @@ export function createApp({
   app.use('/v1/reports', reportRoutes(db));
   app.use('/v1/orders', orderRoutes(db));
   app.use('/v1/reservations', reservationRoutes(db));
-  app.use('/v1/demo/mail', demoMailUnsubscribeRoutes(db));
   app.use(
     '/v1/replenishment',
     replenishmentRoutes(
