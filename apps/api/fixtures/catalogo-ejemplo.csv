@@ -1,0 +1,301 @@
+sku;nombre;descripcion;categoria;marca;unidad;pesable;plu;iva;codigos;precio;sinonimos;proveedor;codigo_proveedor;costo
+PES-001;Queso de Máquina x kg;Se vende por peso;Fiambres;;kg;sí;100;21;;4000,00;queso;Frigorífico Oeste;;
+PES-002;Jamón Cocido x kg;Se vende por peso;Fiambres;;kg;sí;101;21;;4650,00;jamon;Frigorífico Oeste;;
+PES-003;Salame Milán x kg;Se vende por peso;Fiambres;;kg;sí;102;21;;5300,00;salame;Frigorífico Oeste;;
+PES-004;Mortadela x kg;Se vende por peso;Fiambres;;kg;sí;103;21;;5950,00;mortadela;Frigorífico Oeste;;
+PES-005;Queso Cremoso x kg;Se vende por peso;Fiambres;;kg;sí;104;21;;6600,00;cremoso;Frigorífico Oeste;;
+PES-006;Queso Reggianito x kg;Se vende por peso;Fiambres;;kg;sí;105;21;;7250,00;reggianito;Frigorífico Oeste;;
+PES-007;Papa Negra x kg;Se vende por peso;Verdulería;;kg;sí;106;10,5;;7900,00;papa;Mercado Central;;
+PES-008;Cebolla x kg;Se vende por peso;Verdulería;;kg;sí;107;10,5;;8550,00;cebolla;Mercado Central;;
+PES-009;Tomate Redondo x kg;Se vende por peso;Verdulería;;kg;sí;108;10,5;;9200,00;tomate;Mercado Central;;
+PES-010;Banana Ecuador x kg;Se vende por peso;Verdulería;;kg;sí;109;10,5;;9850,00;banana;Mercado Central;;
+PES-011;Manzana Roja x kg;Se vende por peso;Verdulería;;kg;sí;110;10,5;;10500,00;manzana;Mercado Central;;
+PES-012;Zanahoria x kg;Se vende por peso;Verdulería;;kg;sí;111;10,5;;11150,00;zanahoria;Mercado Central;;
+PES-013;Pan Francés x kg;Se vende por peso;Panadería;;kg;sí;112;21;;11800,00;pan;Frigorífico Oeste;;
+PES-014;Facturas Surtidas x kg;Se vende por peso;Panadería;;kg;sí;113;21;;12450,00;facturas;Frigorífico Oeste;;
+PES-015;Asado de Tira x kg;Se vende por peso;Carnicería;;kg;sí;114;21;;13100,00;asado;Frigorífico Oeste;;
+PES-016;Carne Picada Especial x kg;Se vende por peso;Carnicería;;kg;sí;115;21;;13750,00;picada;Frigorífico Oeste;;
+PES-017;Milanesa de Nalga x kg;Se vende por peso;Carnicería;;kg;sí;116;21;;14400,00;milanesa;Frigorífico Oeste;;
+PES-018;Pollo Entero x kg;Se vende por peso;Carnicería;;kg;sí;117;21;;15050,00;pollo;Frigorífico Oeste;;
+BEB-0001;Fernet Branca 450 ml;;Bebidas;Branca;unidad;no;;21;7790000000010|7790000500015*6;9800,00;fernet|ferne;Distribuidora Sur;P00001;6076,00
+BEB-0002;Fernet Branca 750 ml;;Bebidas;Branca;unidad;no;;21;7790000000027|7790000500022*6;13230,00;fernet|ferne;Distribuidora Sur;P00002;6076,00
+BEB-0003;Fernet Branca 1 l;;Bebidas;Branca;unidad;no;;21;7790000000034|7790000500039*6;16660,00;fernet|ferne;Distribuidora Sur;P00003;6076,00
+BEB-0004;Gaseosa Coca-Cola Original 500 ml;;Bebidas;Coca-Cola;unidad;no;;21;7790000000041|7790000500046*6;2500,00;coca|coca cola;Distribuidora Sur;P00004;1550,00
+BEB-0005;Gaseosa Coca-Cola Sin Azúcar 500 ml;;Bebidas;Coca-Cola;unidad;no;;21;7790000000058|7790000500053*6;2500,00;coca|coca cola;Distribuidora Sur;P00005;1550,00
+BEB-0006;Gaseosa Coca-Cola Light 500 ml;;Bebidas;Coca-Cola;unidad;no;;21;7790000000065|7790000500060*6;2500,00;coca|coca cola;Distribuidora Sur;P00006;1550,00
+BEB-0007;Gaseosa Coca-Cola Original 1,5 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000072|7790000500077*6;3375,00;coca|coca cola;Distribuidora Sur;P00007;1550,00
+BEB-0008;Gaseosa Coca-Cola Sin Azúcar 1,5 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000089|7790000500084*6;3375,00;coca|coca cola;Distribuidora Sur;P00008;1550,00
+BEB-0009;Gaseosa Coca-Cola Light 1,5 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000096|7790000500091*6;3375,00;coca|coca cola;Distribuidora Sur;P00009;1550,00
+BEB-0010;Gaseosa Coca-Cola Original 2,25 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000102|7790000500107*6;4250,00;coca|coca cola;Distribuidora Sur;P00010;1550,00
+BEB-0011;Gaseosa Coca-Cola Sin Azúcar 2,25 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000119|7790000500114*6;4250,00;coca|coca cola;Distribuidora Sur;P00011;1550,00
+BEB-0012;Gaseosa Coca-Cola Light 2,25 l;;Bebidas;Coca-Cola;unidad;no;;21;7790000000126|7790000500121*6;4250,00;coca|coca cola;Distribuidora Sur;P00012;1550,00
+BEB-0013;Cerveza Quilmes Clásica 473 ml;;Bebidas;Quilmes;unidad;no;;21;7790000000133|7790000500138*12;1900,00;birra|cerveza;Distribuidora Sur;P00013;1178,00
+BEB-0014;Cerveza Quilmes Stout 473 ml;;Bebidas;Quilmes;unidad;no;;21;7790000000140|7790000500145*12;1900,00;birra|cerveza;Distribuidora Sur;P00014;1178,00
+BEB-0015;Cerveza Quilmes Red Lager 473 ml;;Bebidas;Quilmes;unidad;no;;21;7790000000157|7790000500152*12;1900,00;birra|cerveza;Distribuidora Sur;P00015;1178,00
+BEB-0016;Cerveza Quilmes Clásica 1 l;;Bebidas;Quilmes;unidad;no;;21;7790000000164|7790000500169*12;2565,00;birra|cerveza;Distribuidora Sur;P00016;1178,00
+BEB-0017;Cerveza Quilmes Stout 1 l;;Bebidas;Quilmes;unidad;no;;21;7790000000171|7790000500176*12;2565,00;birra|cerveza;Distribuidora Sur;P00017;1178,00
+BEB-0018;Cerveza Quilmes Red Lager 1 l;;Bebidas;Quilmes;unidad;no;;21;7790000000188|7790000500183*12;2565,00;birra|cerveza;Distribuidora Sur;P00018;1178,00
+BEB-0019;Agua Mineral Villavicencio Sin Gas 500 ml;;Bebidas;Villavicencio;unidad;no;;21;7790000000195|7790000500190*6;1200,00;agua;Distribuidora Sur;P00019;744,00
+BEB-0020;Agua Mineral Villavicencio Con Gas 500 ml;;Bebidas;Villavicencio;unidad;no;;21;7790000000201|7790000500206*6;1200,00;agua;Distribuidora Sur;P00020;744,00
+BEB-0021;Agua Mineral Villavicencio Sin Gas 1,5 l;;Bebidas;Villavicencio;unidad;no;;21;7790000000218|7790000500213*6;1620,00;agua;Distribuidora Sur;P00021;744,00
+BEB-0022;Agua Mineral Villavicencio Con Gas 1,5 l;;Bebidas;Villavicencio;unidad;no;;21;7790000000225|7790000500220*6;1620,00;agua;Distribuidora Sur;P00022;744,00
+BEB-0023;Agua Mineral Villavicencio Sin Gas 2 l;;Bebidas;Villavicencio;unidad;no;;21;7790000000232|7790000500237*6;2040,00;agua;Distribuidora Sur;P00023;744,00
+BEB-0024;Agua Mineral Villavicencio Con Gas 2 l;;Bebidas;Villavicencio;unidad;no;;21;7790000000249|7790000500244*6;2040,00;agua;Distribuidora Sur;P00024;744,00
+BEB-0025;Jugo Cepita Naranja 1 l;;Bebidas;Cepita;unidad;no;;21;7790000000256|7790000500251*8;2100,00;jugo;Distribuidora Sur;P00025;1302,00
+BEB-0026;Jugo Cepita Manzana 1 l;;Bebidas;Cepita;unidad;no;;21;7790000000263|7790000500268*8;2100,00;jugo;Distribuidora Sur;P00026;1302,00
+BEB-0027;Jugo Cepita Durazno 1 l;;Bebidas;Cepita;unidad;no;;21;7790000000270|7790000500275*8;2100,00;jugo;Distribuidora Sur;P00027;1302,00
+BEB-0028;Jugo Cepita Multifruta 1 l;;Bebidas;Cepita;unidad;no;;21;7790000000287|7790000500282*8;2100,00;jugo;Distribuidora Sur;P00028;1302,00
+ALM-0029;Yerba Mate Playadito Suave 500 g;;Almacén;Playadito;unidad;no;;21;7790000000294|7790000500299*10;3900,00;yerba|mate;Mayorista Litoral;P00029;2418,00
+ALM-0030;Yerba Mate Playadito Con Palo 500 g;;Almacén;Playadito;unidad;no;;21;7790000000300|7790000500305*10;3900,00;yerba|mate;Mayorista Litoral;P00030;2418,00
+ALM-0031;Yerba Mate Playadito Suave 1 kg;;Almacén;Playadito;unidad;no;;21;7790000000317|7790000500312*10;5265,00;yerba|mate;Mayorista Litoral;P00031;2418,00
+ALM-0032;Yerba Mate Playadito Con Palo 1 kg;;Almacén;Playadito;unidad;no;;21;7790000000324|7790000500329*10;5265,00;yerba|mate;Mayorista Litoral;P00032;2418,00
+ALM-0033;Yerba Mate Taragüí Con Palo 500 g;;Almacén;Taragüí;unidad;no;;21;7790000000331|7790000500336*10;3600,00;yerba;Mayorista Litoral;P00033;2232,00
+ALM-0034;Yerba Mate Taragüí Despalada 500 g;;Almacén;Taragüí;unidad;no;;21;7790000000348|7790000500343*10;3600,00;yerba;Mayorista Litoral;P00034;2232,00
+ALM-0035;Yerba Mate Taragüí Con Palo 1 kg;;Almacén;Taragüí;unidad;no;;21;7790000000355|7790000500350*10;4860,00;yerba;Mayorista Litoral;P00035;2232,00
+ALM-0036;Yerba Mate Taragüí Despalada 1 kg;;Almacén;Taragüí;unidad;no;;21;7790000000362|7790000500367*10;4860,00;yerba;Mayorista Litoral;P00036;2232,00
+ALM-0037;Dulce de Leche La Serenísima Clásico 250 g;;Almacén;La Serenísima;unidad;no;;21;7790000000379|7790000500374*12;2700,00;dulce de leche;Lácteos del Centro;P00037;1674,00
+ALM-0038;Dulce de Leche La Serenísima Repostero 250 g;;Almacén;La Serenísima;unidad;no;;21;7790000000386|7790000500381*12;2700,00;dulce de leche;Lácteos del Centro;P00038;1674,00
+ALM-0039;Dulce de Leche La Serenísima Clásico 400 g;;Almacén;La Serenísima;unidad;no;;21;7790000000393|7790000500398*12;3645,00;dulce de leche;Lácteos del Centro;P00039;1674,00
+ALM-0040;Dulce de Leche La Serenísima Repostero 400 g;;Almacén;La Serenísima;unidad;no;;21;7790000000409|7790000500404*12;3645,00;dulce de leche;Lácteos del Centro;P00040;1674,00
+ALM-0041;Dulce de Leche La Serenísima Clásico 1 kg;;Almacén;La Serenísima;unidad;no;;21;7790000000416|7790000500411*12;4590,00;dulce de leche;Lácteos del Centro;P00041;1674,00
+ALM-0042;Dulce de Leche La Serenísima Repostero 1 kg;;Almacén;La Serenísima;unidad;no;;21;7790000000423|7790000500428*12;4590,00;dulce de leche;Lácteos del Centro;P00042;1674,00
+ALM-0043;Fideos Matarazzo Spaghetti 500 g;;Almacén;Matarazzo;unidad;no;;21;7790000000430|7790000500435*20;1500,00;fideos|pasta;Mayorista Litoral;P00043;930,00
+ALM-0044;Fideos Matarazzo Tirabuzón 500 g;;Almacén;Matarazzo;unidad;no;;21;7790000000447|7790000500442*20;1500,00;fideos|pasta;Mayorista Litoral;P00044;930,00
+ALM-0045;Fideos Matarazzo Mostachol 500 g;;Almacén;Matarazzo;unidad;no;;21;7790000000454|7790000500459*20;1500,00;fideos|pasta;Mayorista Litoral;P00045;930,00
+ALM-0046;Fideos Matarazzo Moñito 500 g;;Almacén;Matarazzo;unidad;no;;21;7790000000461|7790000500466*20;1500,00;fideos|pasta;Mayorista Litoral;P00046;930,00
+ALM-0047;Fideos Matarazzo Cabello de Ángel 500 g;;Almacén;Matarazzo;unidad;no;;21;7790000000478|7790000500473*20;1500,00;fideos|pasta;Mayorista Litoral;P00047;930,00
+ALM-0048;Arroz Gallo Largo Fino 500 g;;Almacén;Gallo;unidad;no;;21;7790000000485|7790000500480*10;1800,00;arroz;Mayorista Litoral;P00048;1116,00
+ALM-0049;Arroz Gallo Doble Carolina 500 g;;Almacén;Gallo;unidad;no;;21;7790000000492|7790000500497*10;1800,00;arroz;Mayorista Litoral;P00049;1116,00
+ALM-0050;Arroz Gallo Integral 500 g;;Almacén;Gallo;unidad;no;;21;7790000000508|7790000500503*10;1800,00;arroz;Mayorista Litoral;P00050;1116,00
+ALM-0051;Arroz Gallo Largo Fino 1 kg;;Almacén;Gallo;unidad;no;;21;7790000000515|7790000500510*10;2430,00;arroz;Mayorista Litoral;P00051;1116,00
+ALM-0052;Arroz Gallo Doble Carolina 1 kg;;Almacén;Gallo;unidad;no;;21;7790000000522|7790000500527*10;2430,00;arroz;Mayorista Litoral;P00052;1116,00
+ALM-0053;Arroz Gallo Integral 1 kg;;Almacén;Gallo;unidad;no;;21;7790000000539|7790000500534*10;2430,00;arroz;Mayorista Litoral;P00053;1116,00
+ALM-0054;Aceite Cocinero Girasol 900 ml;;Almacén;Cocinero;unidad;no;;21;7790000000546|7790000500541*12;3200,00;aceite;Mayorista Litoral;P00054;1984,00
+ALM-0055;Aceite Cocinero Mezcla 900 ml;;Almacén;Cocinero;unidad;no;;21;7790000000553|7790000500558*12;3200,00;aceite;Mayorista Litoral;P00055;1984,00
+ALM-0056;Aceite Cocinero Girasol 1,5 l;;Almacén;Cocinero;unidad;no;;21;7790000000560|7790000500565*12;4320,00;aceite;Mayorista Litoral;P00056;1984,00
+ALM-0057;Aceite Cocinero Mezcla 1,5 l;;Almacén;Cocinero;unidad;no;;21;7790000000577|7790000500572*12;4320,00;aceite;Mayorista Litoral;P00057;1984,00
+ALM-0058;Azúcar Ledesma Común 1 kg;;Almacén;Ledesma;unidad;no;;21;7790000000584|7790000500589*10;1400,00;azucar;Mayorista Litoral;P00058;868,00
+ALM-0059;Azúcar Ledesma Mascabo 1 kg;;Almacén;Ledesma;unidad;no;;21;7790000000591|7790000500596*10;1400,00;azucar;Mayorista Litoral;P00059;868,00
+ALM-0060;Mermelada Arcor Durazno 454 g;;Almacén;Arcor;unidad;no;;21;7790000000607|7790000500602*12;2200,00;mermelada;Golosinas Norte;P00060;1364,00
+ALM-0061;Mermelada Arcor Frutilla 454 g;;Almacén;Arcor;unidad;no;;21;7790000000614|7790000500619*12;2200,00;mermelada;Golosinas Norte;P00061;1364,00
+ALM-0062;Mermelada Arcor Ciruela 454 g;;Almacén;Arcor;unidad;no;;21;7790000000621|7790000500626*12;2200,00;mermelada;Golosinas Norte;P00062;1364,00
+ALM-0063;Mermelada Arcor Naranja 454 g;;Almacén;Arcor;unidad;no;;21;7790000000638|7790000500633*12;2200,00;mermelada;Golosinas Norte;P00063;1364,00
+ALM-0064;Caldo Knorr Gallina 6 cubos;;Almacén;Knorr;unidad;no;;21;7790000000645|7790000500640*24;900,00;caldo;Mayorista Litoral;P00064;558,00
+ALM-0065;Caldo Knorr Verdura 6 cubos;;Almacén;Knorr;unidad;no;;21;7790000000652|7790000500657*24;900,00;caldo;Mayorista Litoral;P00065;558,00
+ALM-0066;Caldo Knorr Carne 6 cubos;;Almacén;Knorr;unidad;no;;21;7790000000669|7790000500664*24;900,00;caldo;Mayorista Litoral;P00066;558,00
+ALM-0067;Caldo Knorr Gallina 12 cubos;;Almacén;Knorr;unidad;no;;21;7790000000676|7790000500671*24;1215,00;caldo;Mayorista Litoral;P00067;558,00
+ALM-0068;Caldo Knorr Verdura 12 cubos;;Almacén;Knorr;unidad;no;;21;7790000000683|7790000500688*24;1215,00;caldo;Mayorista Litoral;P00068;558,00
+ALM-0069;Caldo Knorr Carne 12 cubos;;Almacén;Knorr;unidad;no;;21;7790000000690|7790000500695*24;1215,00;caldo;Mayorista Litoral;P00069;558,00
+GAL-0070;Galletitas Oreo Original 118 g;;Galletitas;Oreo;unidad;no;;21;7790000000706|7790000500701*24;1300,00;oreo;Golosinas Norte;P00070;806,00
+GAL-0071;Galletitas Oreo Golden 118 g;;Galletitas;Oreo;unidad;no;;21;7790000000713|7790000500718*24;1300,00;oreo;Golosinas Norte;P00071;806,00
+GAL-0072;Galletitas Oreo Bañadas 118 g;;Galletitas;Oreo;unidad;no;;21;7790000000720|7790000500725*24;1300,00;oreo;Golosinas Norte;P00072;806,00
+GAL-0073;Galletitas Oreo Original 354 g;;Galletitas;Oreo;unidad;no;;21;7790000000737|7790000500732*24;1755,00;oreo;Golosinas Norte;P00073;806,00
+GAL-0074;Galletitas Oreo Golden 354 g;;Galletitas;Oreo;unidad;no;;21;7790000000744|7790000500749*24;1755,00;oreo;Golosinas Norte;P00074;806,00
+GAL-0075;Galletitas Oreo Bañadas 354 g;;Galletitas;Oreo;unidad;no;;21;7790000000751|7790000500756*24;1755,00;oreo;Golosinas Norte;P00075;806,00
+GAL-0076;Galletitas Terrabusi Variedad 300 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000768|7790000500763*20;1700,00;galletas;Golosinas Norte;P00076;1054,00
+GAL-0077;Galletitas Terrabusi Express 300 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000775|7790000500770*20;1700,00;galletas;Golosinas Norte;P00077;1054,00
+GAL-0078;Galletitas Terrabusi Manón 300 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000782|7790000500787*20;1700,00;galletas;Golosinas Norte;P00078;1054,00
+GAL-0079;Galletitas Terrabusi Variedad 390 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000799|7790000500794*20;2295,00;galletas;Golosinas Norte;P00079;1054,00
+GAL-0080;Galletitas Terrabusi Express 390 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000805|7790000500800*20;2295,00;galletas;Golosinas Norte;P00080;1054,00
+GAL-0081;Galletitas Terrabusi Manón 390 g;;Galletitas;Terrabusi;unidad;no;;21;7790000000812|7790000500817*20;2295,00;galletas;Golosinas Norte;P00081;1054,00
+GAL-0082;Galletitas Criollitas Originales 3 x 100 g;;Galletitas;Bagley;unidad;no;;21;7790000000829|7790000500824*20;1200,00;criollitas;Golosinas Norte;P00082;744,00
+GAL-0083;Galletitas Criollitas Sin Sal 3 x 100 g;;Galletitas;Bagley;unidad;no;;21;7790000000836|7790000500831*20;1200,00;criollitas;Golosinas Norte;P00083;744,00
+GOL-0084;Alfajor Arcor Chocolate unidad;;Golosinas;Arcor;unidad;no;;21;7790000000843|7790000500848*24;700,00;alfajor;Golosinas Norte;P00084;434,00
+GOL-0085;Alfajor Arcor Blanco unidad;;Golosinas;Arcor;unidad;no;;21;7790000000850|7790000500855*24;700,00;alfajor;Golosinas Norte;P00085;434,00
+GOL-0086;Alfajor Arcor Triple unidad;;Golosinas;Arcor;unidad;no;;21;7790000000867|7790000500862*24;700,00;alfajor;Golosinas Norte;P00086;434,00
+GOL-0087;Alfajor Havanna Chocolate unidad;;Golosinas;Havanna;unidad;no;;21;7790000000874|7790000500879*12;1500,00;havana|alfajor;Golosinas Norte;P00087;930,00
+GOL-0088;Alfajor Havanna Merengue unidad;;Golosinas;Havanna;unidad;no;;21;7790000000881|7790000500886*12;1500,00;havana|alfajor;Golosinas Norte;P00088;930,00
+GOL-0089;Alfajor Havanna Chocolate caja x 6;;Golosinas;Havanna;unidad;no;;21;7790000000898|7790000500893*12;2025,00;havana|alfajor;Golosinas Norte;P00089;930,00
+GOL-0090;Alfajor Havanna Merengue caja x 6;;Golosinas;Havanna;unidad;no;;21;7790000000904|7790000500909*12;2025,00;havana|alfajor;Golosinas Norte;P00090;930,00
+GOL-0091;Chocolate Felfort Con Leche 100 g;;Golosinas;Felfort;unidad;no;;21;7790000000911|7790000500916*20;1600,00;chocolate;Golosinas Norte;P00091;992,00
+GOL-0092;Chocolate Felfort Amargo 100 g;;Golosinas;Felfort;unidad;no;;21;7790000000928|7790000500923*20;1600,00;chocolate;Golosinas Norte;P00092;992,00
+GOL-0093;Chocolate Felfort Almendras 100 g;;Golosinas;Felfort;unidad;no;;21;7790000000935|7790000500930*20;1600,00;chocolate;Golosinas Norte;P00093;992,00
+LAC-0094;Leche La Serenísima Entera 1 l;;Lácteos;La Serenísima;unidad;no;;21;7790000000942|7790000500947*12;1300,00;leche;Lácteos del Centro;P00094;806,00
+LAC-0095;Leche La Serenísima Descremada 1 l;;Lácteos;La Serenísima;unidad;no;;21;7790000000959|7790000500954*12;1300,00;leche;Lácteos del Centro;P00095;806,00
+LAC-0096;Leche La Serenísima Larga Vida 1 l;;Lácteos;La Serenísima;unidad;no;;21;7790000000966|7790000500961*12;1300,00;leche;Lácteos del Centro;P00096;806,00
+LAC-0097;Yogur Sancor Frutilla 190 g;;Lácteos;Sancor;unidad;no;;21;7790000000973|7790000500978*12;900,00;yogurt|yogur;Lácteos del Centro;P00097;558,00
+LAC-0098;Yogur Sancor Vainilla 190 g;;Lácteos;Sancor;unidad;no;;21;7790000000980|7790000500985*12;900,00;yogurt|yogur;Lácteos del Centro;P00098;558,00
+LAC-0099;Yogur Sancor Durazno 190 g;;Lácteos;Sancor;unidad;no;;21;7790000000997|7790000500992*12;900,00;yogurt|yogur;Lácteos del Centro;P00099;558,00
+LAC-0100;Yogur Sancor Natural 190 g;;Lácteos;Sancor;unidad;no;;21;7790000001000|7790000501005*12;900,00;yogurt|yogur;Lácteos del Centro;P00100;558,00
+LAC-0101;Yogur Sancor Frutilla 1 kg;;Lácteos;Sancor;unidad;no;;21;7790000001017|7790000501012*12;1215,00;yogurt|yogur;Lácteos del Centro;P00101;558,00
+LAC-0102;Yogur Sancor Vainilla 1 kg;;Lácteos;Sancor;unidad;no;;21;7790000001024|7790000501029*12;1215,00;yogurt|yogur;Lácteos del Centro;P00102;558,00
+LAC-0103;Yogur Sancor Durazno 1 kg;;Lácteos;Sancor;unidad;no;;21;7790000001031|7790000501036*12;1215,00;yogurt|yogur;Lácteos del Centro;P00103;558,00
+LAC-0104;Yogur Sancor Natural 1 kg;;Lácteos;Sancor;unidad;no;;21;7790000001048|7790000501043*12;1215,00;yogurt|yogur;Lácteos del Centro;P00104;558,00
+LAC-0105;Queso Crema La Paulina Clásico 290 g;;Lácteos;La Paulina;unidad;no;;21;7790000001055|7790000501050*12;2600,00;queso crema;Lácteos del Centro;P00105;1612,00
+LAC-0106;Queso Crema La Paulina Light 290 g;;Lácteos;La Paulina;unidad;no;;21;7790000001062|7790000501067*12;2600,00;queso crema;Lácteos del Centro;P00106;1612,00
+LAC-0107;Manteca Sancor 100 g;;Lácteos;Sancor;unidad;no;;21;7790000001079|7790000501074*20;1900,00;manteca;Lácteos del Centro;P00107;1178,00
+LAC-0108;Manteca Sancor 200 g;;Lácteos;Sancor;unidad;no;;21;7790000001086|7790000501081*20;2565,00;manteca;Lácteos del Centro;P00108;1178,00
+LIM-0109;Detergente Magistral Limón 300 ml;;Limpieza;Magistral;unidad;no;;21;7790000001093|7790000501098*12;2100,00;detergente;Limpieza Total;P00109;1302,00
+LIM-0110;Detergente Magistral Ultra 300 ml;;Limpieza;Magistral;unidad;no;;21;7790000001109|7790000501104*12;2100,00;detergente;Limpieza Total;P00110;1302,00
+LIM-0111;Detergente Magistral Aloe 300 ml;;Limpieza;Magistral;unidad;no;;21;7790000001116|7790000501111*12;2100,00;detergente;Limpieza Total;P00111;1302,00
+LIM-0112;Detergente Magistral Limón 750 ml;;Limpieza;Magistral;unidad;no;;21;7790000001123|7790000501128*12;2835,00;detergente;Limpieza Total;P00112;1302,00
+LIM-0113;Detergente Magistral Ultra 750 ml;;Limpieza;Magistral;unidad;no;;21;7790000001130|7790000501135*12;2835,00;detergente;Limpieza Total;P00113;1302,00
+LIM-0114;Detergente Magistral Aloe 750 ml;;Limpieza;Magistral;unidad;no;;21;7790000001147|7790000501142*12;2835,00;detergente;Limpieza Total;P00114;1302,00
+LIM-0115;Lavandina Ayudín Original 1 l;;Limpieza;Ayudín;unidad;no;;21;7790000001154|7790000501159*12;1400,00;lavandina|cloro;Limpieza Total;P00115;868,00
+LIM-0116;Lavandina Ayudín Ropa Blanca 1 l;;Limpieza;Ayudín;unidad;no;;21;7790000001161|7790000501166*12;1400,00;lavandina|cloro;Limpieza Total;P00116;868,00
+LIM-0117;Lavandina Ayudín Original 2 l;;Limpieza;Ayudín;unidad;no;;21;7790000001178|7790000501173*12;1890,00;lavandina|cloro;Limpieza Total;P00117;868,00
+LIM-0118;Lavandina Ayudín Ropa Blanca 2 l;;Limpieza;Ayudín;unidad;no;;21;7790000001185|7790000501180*12;1890,00;lavandina|cloro;Limpieza Total;P00118;868,00
+LIM-0119;Jabón Líquido Skip Doble Poder 800 ml;;Limpieza;Skip;unidad;no;;21;7790000001192|7790000501197*6;5200,00;jabon para la ropa;Limpieza Total;P00119;3224,00
+LIM-0120;Jabón Líquido Skip Bebé 800 ml;;Limpieza;Skip;unidad;no;;21;7790000001208|7790000501203*6;5200,00;jabon para la ropa;Limpieza Total;P00120;3224,00
+LIM-0121;Jabón Líquido Skip Doble Poder 3 l;;Limpieza;Skip;unidad;no;;21;7790000001215|7790000501210*6;7020,00;jabon para la ropa;Limpieza Total;P00121;3224,00
+LIM-0122;Jabón Líquido Skip Bebé 3 l;;Limpieza;Skip;unidad;no;;21;7790000001222|7790000501227*6;7020,00;jabon para la ropa;Limpieza Total;P00122;3224,00
+PER-0123;Pasta Dental Colgate Total 12 90 g;;Perfumería;Colgate;unidad;no;;21;7790000001239|7790000501234*12;2300,00;pasta de dientes|dentifrico;Limpieza Total;P00123;1426,00
+PER-0124;Pasta Dental Colgate Triple Acción 90 g;;Perfumería;Colgate;unidad;no;;21;7790000001246|7790000501241*12;2300,00;pasta de dientes|dentifrico;Limpieza Total;P00124;1426,00
+PER-0125;Pasta Dental Colgate Blanqueadora 90 g;;Perfumería;Colgate;unidad;no;;21;7790000001253|7790000501258*12;2300,00;pasta de dientes|dentifrico;Limpieza Total;P00125;1426,00
+PER-0126;Shampoo Sedal Ceramidas 340 ml;;Perfumería;Sedal;unidad;no;;21;7790000001260|7790000501265*12;3100,00;shampu;Limpieza Total;P00126;1922,00
+PER-0127;Shampoo Sedal Rizos 340 ml;;Perfumería;Sedal;unidad;no;;21;7790000001277|7790000501272*12;3100,00;shampu;Limpieza Total;P00127;1922,00
+PER-0128;Shampoo Sedal Liso Perfecto 340 ml;;Perfumería;Sedal;unidad;no;;21;7790000001284|7790000501289*12;3100,00;shampu;Limpieza Total;P00128;1922,00
+PER-0129;Shampoo Sedal Ceramidas 650 ml;;Perfumería;Sedal;unidad;no;;21;7790000001291|7790000501296*12;4185,00;shampu;Limpieza Total;P00129;1922,00
+PER-0130;Shampoo Sedal Rizos 650 ml;;Perfumería;Sedal;unidad;no;;21;7790000001307|7790000501302*12;4185,00;shampu;Limpieza Total;P00130;1922,00
+PER-0131;Shampoo Sedal Liso Perfecto 650 ml;;Perfumería;Sedal;unidad;no;;21;7790000001314|7790000501319*12;4185,00;shampu;Limpieza Total;P00131;1922,00
+PER-0132;Papel Higiénico Elite Doble Hoja 4 rollos;;Perfumería;Elite;unidad;no;;21;7790000001321|7790000501326*8;2900,00;papel higienico;Limpieza Total;P00132;1798,00
+PER-0133;Papel Higiénico Elite Hoja Simple 4 rollos;;Perfumería;Elite;unidad;no;;21;7790000001338|7790000501333*8;2900,00;papel higienico;Limpieza Total;P00133;1798,00
+PER-0134;Papel Higiénico Elite Doble Hoja 12 rollos;;Perfumería;Elite;unidad;no;;21;7790000001345|7790000501340*8;3915,00;papel higienico;Limpieza Total;P00134;1798,00
+PER-0135;Papel Higiénico Elite Hoja Simple 12 rollos;;Perfumería;Elite;unidad;no;;21;7790000001352|7790000501357*8;3915,00;papel higienico;Limpieza Total;P00135;1798,00
+BEB-0136;Fernet Branca 450 ml Pack x 2;;Bebidas;Branca;unidad;no;;21;7790000001369;18620,00;fernet|ferne;Distribuidora Sur;P00136;12152,00
+BEB-0137;Fernet Branca 750 ml Pack x 2;;Bebidas;Branca;unidad;no;;21;7790000001376;25137,00;fernet|ferne;Distribuidora Sur;P00137;12152,00
+BEB-0138;Fernet Branca 1 l Pack x 2;;Bebidas;Branca;unidad;no;;21;7790000001383;31654,00;fernet|ferne;Distribuidora Sur;P00138;12152,00
+BEB-0139;Gaseosa Coca-Cola Original 500 ml Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001390;4750,00;coca|coca cola;Distribuidora Sur;P00139;3100,00
+BEB-0140;Gaseosa Coca-Cola Sin Azúcar 500 ml Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001406;4750,00;coca|coca cola;Distribuidora Sur;P00140;3100,00
+BEB-0141;Gaseosa Coca-Cola Light 500 ml Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001413;4750,00;coca|coca cola;Distribuidora Sur;P00141;3100,00
+BEB-0142;Gaseosa Coca-Cola Original 1,5 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001420;6413,00;coca|coca cola;Distribuidora Sur;P00142;3100,00
+BEB-0143;Gaseosa Coca-Cola Sin Azúcar 1,5 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001437;6413,00;coca|coca cola;Distribuidora Sur;P00143;3100,00
+BEB-0144;Gaseosa Coca-Cola Light 1,5 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001444;6413,00;coca|coca cola;Distribuidora Sur;P00144;3100,00
+BEB-0145;Gaseosa Coca-Cola Original 2,25 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001451;8075,00;coca|coca cola;Distribuidora Sur;P00145;3100,00
+BEB-0146;Gaseosa Coca-Cola Sin Azúcar 2,25 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001468;8075,00;coca|coca cola;Distribuidora Sur;P00146;3100,00
+BEB-0147;Gaseosa Coca-Cola Light 2,25 l Pack x 2;;Bebidas;Coca-Cola;unidad;no;;21;7790000001475;8075,00;coca|coca cola;Distribuidora Sur;P00147;3100,00
+BEB-0148;Cerveza Quilmes Clásica 473 ml Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001482;3610,00;birra|cerveza;Distribuidora Sur;P00148;2356,00
+BEB-0149;Cerveza Quilmes Stout 473 ml Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001499;3610,00;birra|cerveza;Distribuidora Sur;P00149;2356,00
+BEB-0150;Cerveza Quilmes Red Lager 473 ml Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001505;3610,00;birra|cerveza;Distribuidora Sur;P00150;2356,00
+BEB-0151;Cerveza Quilmes Clásica 1 l Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001512;4874,00;birra|cerveza;Distribuidora Sur;P00151;2356,00
+BEB-0152;Cerveza Quilmes Stout 1 l Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001529;4874,00;birra|cerveza;Distribuidora Sur;P00152;2356,00
+BEB-0153;Cerveza Quilmes Red Lager 1 l Pack x 2;;Bebidas;Quilmes;unidad;no;;21;7790000001536;4874,00;birra|cerveza;Distribuidora Sur;P00153;2356,00
+BEB-0154;Agua Mineral Villavicencio Sin Gas 500 ml Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001543;2280,00;agua;Distribuidora Sur;P00154;1488,00
+BEB-0155;Agua Mineral Villavicencio Con Gas 500 ml Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001550;2280,00;agua;Distribuidora Sur;P00155;1488,00
+BEB-0156;Agua Mineral Villavicencio Sin Gas 1,5 l Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001567;3078,00;agua;Distribuidora Sur;P00156;1488,00
+BEB-0157;Agua Mineral Villavicencio Con Gas 1,5 l Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001574;3078,00;agua;Distribuidora Sur;P00157;1488,00
+BEB-0158;Agua Mineral Villavicencio Sin Gas 2 l Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001581;3876,00;agua;Distribuidora Sur;P00158;1488,00
+BEB-0159;Agua Mineral Villavicencio Con Gas 2 l Pack x 2;;Bebidas;Villavicencio;unidad;no;;21;7790000001598;3876,00;agua;Distribuidora Sur;P00159;1488,00
+BEB-0160;Jugo Cepita Naranja 1 l Pack x 2;;Bebidas;Cepita;unidad;no;;21;7790000001604;3990,00;jugo;Distribuidora Sur;P00160;2604,00
+BEB-0161;Jugo Cepita Manzana 1 l Pack x 2;;Bebidas;Cepita;unidad;no;;21;7790000001611;3990,00;jugo;Distribuidora Sur;P00161;2604,00
+BEB-0162;Jugo Cepita Durazno 1 l Pack x 2;;Bebidas;Cepita;unidad;no;;21;7790000001628;3990,00;jugo;Distribuidora Sur;P00162;2604,00
+BEB-0163;Jugo Cepita Multifruta 1 l Pack x 2;;Bebidas;Cepita;unidad;no;;21;7790000001635;3990,00;jugo;Distribuidora Sur;P00163;2604,00
+ALM-0164;Yerba Mate Playadito Suave 500 g Pack x 2;;Almacén;Playadito;unidad;no;;21;7790000001642;7410,00;yerba|mate;Mayorista Litoral;P00164;4836,00
+ALM-0165;Yerba Mate Playadito Con Palo 500 g Pack x 2;;Almacén;Playadito;unidad;no;;21;7790000001659;7410,00;yerba|mate;Mayorista Litoral;P00165;4836,00
+ALM-0166;Yerba Mate Playadito Suave 1 kg Pack x 2;;Almacén;Playadito;unidad;no;;21;7790000001666;10004,00;yerba|mate;Mayorista Litoral;P00166;4836,00
+ALM-0167;Yerba Mate Playadito Con Palo 1 kg Pack x 2;;Almacén;Playadito;unidad;no;;21;7790000001673;10004,00;yerba|mate;Mayorista Litoral;P00167;4836,00
+ALM-0168;Yerba Mate Taragüí Con Palo 500 g Pack x 2;;Almacén;Taragüí;unidad;no;;21;7790000001680;6840,00;yerba;Mayorista Litoral;P00168;4464,00
+ALM-0169;Yerba Mate Taragüí Despalada 500 g Pack x 2;;Almacén;Taragüí;unidad;no;;21;7790000001697;6840,00;yerba;Mayorista Litoral;P00169;4464,00
+ALM-0170;Yerba Mate Taragüí Con Palo 1 kg Pack x 2;;Almacén;Taragüí;unidad;no;;21;7790000001703;9234,00;yerba;Mayorista Litoral;P00170;4464,00
+ALM-0171;Yerba Mate Taragüí Despalada 1 kg Pack x 2;;Almacén;Taragüí;unidad;no;;21;7790000001710;9234,00;yerba;Mayorista Litoral;P00171;4464,00
+ALM-0172;Dulce de Leche La Serenísima Clásico 250 g Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001727;5130,00;dulce de leche;Lácteos del Centro;P00172;3348,00
+ALM-0173;Dulce de Leche La Serenísima Repostero 250 g Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001734;5130,00;dulce de leche;Lácteos del Centro;P00173;3348,00
+ALM-0174;Dulce de Leche La Serenísima Clásico 400 g Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001741;6926,00;dulce de leche;Lácteos del Centro;P00174;3348,00
+ALM-0175;Dulce de Leche La Serenísima Repostero 400 g Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001758;6926,00;dulce de leche;Lácteos del Centro;P00175;3348,00
+ALM-0176;Dulce de Leche La Serenísima Clásico 1 kg Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001765;8721,00;dulce de leche;Lácteos del Centro;P00176;3348,00
+ALM-0177;Dulce de Leche La Serenísima Repostero 1 kg Pack x 2;;Almacén;La Serenísima;unidad;no;;21;7790000001772;8721,00;dulce de leche;Lácteos del Centro;P00177;3348,00
+ALM-0178;Fideos Matarazzo Spaghetti 500 g Pack x 2;;Almacén;Matarazzo;unidad;no;;21;7790000001789;2850,00;fideos|pasta;Mayorista Litoral;P00178;1860,00
+ALM-0179;Fideos Matarazzo Tirabuzón 500 g Pack x 2;;Almacén;Matarazzo;unidad;no;;21;7790000001796;2850,00;fideos|pasta;Mayorista Litoral;P00179;1860,00
+ALM-0180;Fideos Matarazzo Mostachol 500 g Pack x 2;;Almacén;Matarazzo;unidad;no;;21;7790000001802;2850,00;fideos|pasta;Mayorista Litoral;P00180;1860,00
+ALM-0181;Fideos Matarazzo Moñito 500 g Pack x 2;;Almacén;Matarazzo;unidad;no;;21;7790000001819;2850,00;fideos|pasta;Mayorista Litoral;P00181;1860,00
+ALM-0182;Fideos Matarazzo Cabello de Ángel 500 g Pack x 2;;Almacén;Matarazzo;unidad;no;;21;7790000001826;2850,00;fideos|pasta;Mayorista Litoral;P00182;1860,00
+ALM-0183;Arroz Gallo Largo Fino 500 g Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001833;3420,00;arroz;Mayorista Litoral;P00183;2232,00
+ALM-0184;Arroz Gallo Doble Carolina 500 g Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001840;3420,00;arroz;Mayorista Litoral;P00184;2232,00
+ALM-0185;Arroz Gallo Integral 500 g Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001857;3420,00;arroz;Mayorista Litoral;P00185;2232,00
+ALM-0186;Arroz Gallo Largo Fino 1 kg Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001864;4617,00;arroz;Mayorista Litoral;P00186;2232,00
+ALM-0187;Arroz Gallo Doble Carolina 1 kg Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001871;4617,00;arroz;Mayorista Litoral;P00187;2232,00
+ALM-0188;Arroz Gallo Integral 1 kg Pack x 2;;Almacén;Gallo;unidad;no;;21;7790000001888;4617,00;arroz;Mayorista Litoral;P00188;2232,00
+ALM-0189;Aceite Cocinero Girasol 900 ml Pack x 2;;Almacén;Cocinero;unidad;no;;21;7790000001895;6080,00;aceite;Mayorista Litoral;P00189;3968,00
+ALM-0190;Aceite Cocinero Mezcla 900 ml Pack x 2;;Almacén;Cocinero;unidad;no;;21;7790000001901;6080,00;aceite;Mayorista Litoral;P00190;3968,00
+ALM-0191;Aceite Cocinero Girasol 1,5 l Pack x 2;;Almacén;Cocinero;unidad;no;;21;7790000001918;8208,00;aceite;Mayorista Litoral;P00191;3968,00
+ALM-0192;Aceite Cocinero Mezcla 1,5 l Pack x 2;;Almacén;Cocinero;unidad;no;;21;7790000001925;8208,00;aceite;Mayorista Litoral;P00192;3968,00
+ALM-0193;Azúcar Ledesma Común 1 kg Pack x 2;;Almacén;Ledesma;unidad;no;;21;7790000001932;2660,00;azucar;Mayorista Litoral;P00193;1736,00
+ALM-0194;Azúcar Ledesma Mascabo 1 kg Pack x 2;;Almacén;Ledesma;unidad;no;;21;7790000001949;2660,00;azucar;Mayorista Litoral;P00194;1736,00
+ALM-0195;Mermelada Arcor Durazno 454 g Pack x 2;;Almacén;Arcor;unidad;no;;21;7790000001956;4180,00;mermelada;Golosinas Norte;P00195;2728,00
+ALM-0196;Mermelada Arcor Frutilla 454 g Pack x 2;;Almacén;Arcor;unidad;no;;21;7790000001963;4180,00;mermelada;Golosinas Norte;P00196;2728,00
+ALM-0197;Mermelada Arcor Ciruela 454 g Pack x 2;;Almacén;Arcor;unidad;no;;21;7790000001970;4180,00;mermelada;Golosinas Norte;P00197;2728,00
+ALM-0198;Mermelada Arcor Naranja 454 g Pack x 2;;Almacén;Arcor;unidad;no;;21;7790000001987;4180,00;mermelada;Golosinas Norte;P00198;2728,00
+ALM-0199;Caldo Knorr Gallina 6 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000001994;1710,00;caldo;Mayorista Litoral;P00199;1116,00
+ALM-0200;Caldo Knorr Verdura 6 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000002007;1710,00;caldo;Mayorista Litoral;P00200;1116,00
+ALM-0201;Caldo Knorr Carne 6 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000002014;1710,00;caldo;Mayorista Litoral;P00201;1116,00
+ALM-0202;Caldo Knorr Gallina 12 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000002021;2309,00;caldo;Mayorista Litoral;P00202;1116,00
+ALM-0203;Caldo Knorr Verdura 12 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000002038;2309,00;caldo;Mayorista Litoral;P00203;1116,00
+ALM-0204;Caldo Knorr Carne 12 cubos Pack x 2;;Almacén;Knorr;unidad;no;;21;7790000002045;2309,00;caldo;Mayorista Litoral;P00204;1116,00
+GAL-0205;Galletitas Oreo Original 118 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002052;2470,00;oreo;Golosinas Norte;P00205;1612,00
+GAL-0206;Galletitas Oreo Golden 118 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002069;2470,00;oreo;Golosinas Norte;P00206;1612,00
+GAL-0207;Galletitas Oreo Bañadas 118 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002076;2470,00;oreo;Golosinas Norte;P00207;1612,00
+GAL-0208;Galletitas Oreo Original 354 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002083;3335,00;oreo;Golosinas Norte;P00208;1612,00
+GAL-0209;Galletitas Oreo Golden 354 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002090;3335,00;oreo;Golosinas Norte;P00209;1612,00
+GAL-0210;Galletitas Oreo Bañadas 354 g Pack x 2;;Galletitas;Oreo;unidad;no;;21;7790000002106;3335,00;oreo;Golosinas Norte;P00210;1612,00
+GAL-0211;Galletitas Terrabusi Variedad 300 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002113;3230,00;galletas;Golosinas Norte;P00211;2108,00
+GAL-0212;Galletitas Terrabusi Express 300 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002120;3230,00;galletas;Golosinas Norte;P00212;2108,00
+GAL-0213;Galletitas Terrabusi Manón 300 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002137;3230,00;galletas;Golosinas Norte;P00213;2108,00
+GAL-0214;Galletitas Terrabusi Variedad 390 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002144;4361,00;galletas;Golosinas Norte;P00214;2108,00
+GAL-0215;Galletitas Terrabusi Express 390 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002151;4361,00;galletas;Golosinas Norte;P00215;2108,00
+GAL-0216;Galletitas Terrabusi Manón 390 g Pack x 2;;Galletitas;Terrabusi;unidad;no;;21;7790000002168;4361,00;galletas;Golosinas Norte;P00216;2108,00
+GAL-0217;Galletitas Criollitas Originales 3 x 100 g Pack x 2;;Galletitas;Bagley;unidad;no;;21;7790000002175;2280,00;criollitas;Golosinas Norte;P00217;1488,00
+GAL-0218;Galletitas Criollitas Sin Sal 3 x 100 g Pack x 2;;Galletitas;Bagley;unidad;no;;21;7790000002182;2280,00;criollitas;Golosinas Norte;P00218;1488,00
+GOL-0219;Alfajor Arcor Chocolate unidad Pack x 2;;Golosinas;Arcor;unidad;no;;21;7790000002199;1330,00;alfajor;Golosinas Norte;P00219;868,00
+GOL-0220;Alfajor Arcor Blanco unidad Pack x 2;;Golosinas;Arcor;unidad;no;;21;7790000002205;1330,00;alfajor;Golosinas Norte;P00220;868,00
+GOL-0221;Alfajor Arcor Triple unidad Pack x 2;;Golosinas;Arcor;unidad;no;;21;7790000002212;1330,00;alfajor;Golosinas Norte;P00221;868,00
+GOL-0222;Alfajor Havanna Chocolate unidad Pack x 2;;Golosinas;Havanna;unidad;no;;21;7790000002229;2850,00;havana|alfajor;Golosinas Norte;P00222;1860,00
+GOL-0223;Alfajor Havanna Merengue unidad Pack x 2;;Golosinas;Havanna;unidad;no;;21;7790000002236;2850,00;havana|alfajor;Golosinas Norte;P00223;1860,00
+GOL-0224;Alfajor Havanna Chocolate caja x 6 Pack x 2;;Golosinas;Havanna;unidad;no;;21;7790000002243;3848,00;havana|alfajor;Golosinas Norte;P00224;1860,00
+GOL-0225;Alfajor Havanna Merengue caja x 6 Pack x 2;;Golosinas;Havanna;unidad;no;;21;7790000002250;3848,00;havana|alfajor;Golosinas Norte;P00225;1860,00
+GOL-0226;Chocolate Felfort Con Leche 100 g Pack x 2;;Golosinas;Felfort;unidad;no;;21;7790000002267;3040,00;chocolate;Golosinas Norte;P00226;1984,00
+GOL-0227;Chocolate Felfort Amargo 100 g Pack x 2;;Golosinas;Felfort;unidad;no;;21;7790000002274;3040,00;chocolate;Golosinas Norte;P00227;1984,00
+GOL-0228;Chocolate Felfort Almendras 100 g Pack x 2;;Golosinas;Felfort;unidad;no;;21;7790000002281;3040,00;chocolate;Golosinas Norte;P00228;1984,00
+LAC-0229;Leche La Serenísima Entera 1 l Pack x 2;;Lácteos;La Serenísima;unidad;no;;21;7790000002298;2470,00;leche;Lácteos del Centro;P00229;1612,00
+LAC-0230;Leche La Serenísima Descremada 1 l Pack x 2;;Lácteos;La Serenísima;unidad;no;;21;7790000002304;2470,00;leche;Lácteos del Centro;P00230;1612,00
+LAC-0231;Leche La Serenísima Larga Vida 1 l Pack x 2;;Lácteos;La Serenísima;unidad;no;;21;7790000002311;2470,00;leche;Lácteos del Centro;P00231;1612,00
+LAC-0232;Yogur Sancor Frutilla 190 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002328;1710,00;yogurt|yogur;Lácteos del Centro;P00232;1116,00
+LAC-0233;Yogur Sancor Vainilla 190 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002335;1710,00;yogurt|yogur;Lácteos del Centro;P00233;1116,00
+LAC-0234;Yogur Sancor Durazno 190 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002342;1710,00;yogurt|yogur;Lácteos del Centro;P00234;1116,00
+LAC-0235;Yogur Sancor Natural 190 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002359;1710,00;yogurt|yogur;Lácteos del Centro;P00235;1116,00
+LAC-0236;Yogur Sancor Frutilla 1 kg Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002366;2309,00;yogurt|yogur;Lácteos del Centro;P00236;1116,00
+LAC-0237;Yogur Sancor Vainilla 1 kg Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002373;2309,00;yogurt|yogur;Lácteos del Centro;P00237;1116,00
+LAC-0238;Yogur Sancor Durazno 1 kg Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002380;2309,00;yogurt|yogur;Lácteos del Centro;P00238;1116,00
+LAC-0239;Yogur Sancor Natural 1 kg Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002397;2309,00;yogurt|yogur;Lácteos del Centro;P00239;1116,00
+LAC-0240;Queso Crema La Paulina Clásico 290 g Pack x 2;;Lácteos;La Paulina;unidad;no;;21;7790000002403;4940,00;queso crema;Lácteos del Centro;P00240;3224,00
+LAC-0241;Queso Crema La Paulina Light 290 g Pack x 2;;Lácteos;La Paulina;unidad;no;;21;7790000002410;4940,00;queso crema;Lácteos del Centro;P00241;3224,00
+LAC-0242;Manteca Sancor 100 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002427;3610,00;manteca;Lácteos del Centro;P00242;2356,00
+LAC-0243;Manteca Sancor 200 g Pack x 2;;Lácteos;Sancor;unidad;no;;21;7790000002434;4874,00;manteca;Lácteos del Centro;P00243;2356,00
+LIM-0244;Detergente Magistral Limón 300 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002441;3990,00;detergente;Limpieza Total;P00244;2604,00
+LIM-0245;Detergente Magistral Ultra 300 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002458;3990,00;detergente;Limpieza Total;P00245;2604,00
+LIM-0246;Detergente Magistral Aloe 300 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002465;3990,00;detergente;Limpieza Total;P00246;2604,00
+LIM-0247;Detergente Magistral Limón 750 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002472;5387,00;detergente;Limpieza Total;P00247;2604,00
+LIM-0248;Detergente Magistral Ultra 750 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002489;5387,00;detergente;Limpieza Total;P00248;2604,00
+LIM-0249;Detergente Magistral Aloe 750 ml Pack x 2;;Limpieza;Magistral;unidad;no;;21;7790000002496;5387,00;detergente;Limpieza Total;P00249;2604,00
+LIM-0250;Lavandina Ayudín Original 1 l Pack x 2;;Limpieza;Ayudín;unidad;no;;21;7790000002502;2660,00;lavandina|cloro;Limpieza Total;P00250;1736,00
+LIM-0251;Lavandina Ayudín Ropa Blanca 1 l Pack x 2;;Limpieza;Ayudín;unidad;no;;21;7790000002519;2660,00;lavandina|cloro;Limpieza Total;P00251;1736,00
+LIM-0252;Lavandina Ayudín Original 2 l Pack x 2;;Limpieza;Ayudín;unidad;no;;21;7790000002526;3591,00;lavandina|cloro;Limpieza Total;P00252;1736,00
+LIM-0253;Lavandina Ayudín Ropa Blanca 2 l Pack x 2;;Limpieza;Ayudín;unidad;no;;21;7790000002533;3591,00;lavandina|cloro;Limpieza Total;P00253;1736,00
+LIM-0254;Jabón Líquido Skip Doble Poder 800 ml Pack x 2;;Limpieza;Skip;unidad;no;;21;7790000002540;9880,00;jabon para la ropa;Limpieza Total;P00254;6448,00
+LIM-0255;Jabón Líquido Skip Bebé 800 ml Pack x 2;;Limpieza;Skip;unidad;no;;21;7790000002557;9880,00;jabon para la ropa;Limpieza Total;P00255;6448,00
+LIM-0256;Jabón Líquido Skip Doble Poder 3 l Pack x 2;;Limpieza;Skip;unidad;no;;21;7790000002564;13338,00;jabon para la ropa;Limpieza Total;P00256;6448,00
+LIM-0257;Jabón Líquido Skip Bebé 3 l Pack x 2;;Limpieza;Skip;unidad;no;;21;7790000002571;13338,00;jabon para la ropa;Limpieza Total;P00257;6448,00
+PER-0258;Pasta Dental Colgate Total 12 90 g Pack x 2;;Perfumería;Colgate;unidad;no;;21;7790000002588;4370,00;pasta de dientes|dentifrico;Limpieza Total;P00258;2852,00
+PER-0259;Pasta Dental Colgate Triple Acción 90 g Pack x 2;;Perfumería;Colgate;unidad;no;;21;7790000002595;4370,00;pasta de dientes|dentifrico;Limpieza Total;P00259;2852,00
+PER-0260;Pasta Dental Colgate Blanqueadora 90 g Pack x 2;;Perfumería;Colgate;unidad;no;;21;7790000002601;4370,00;pasta de dientes|dentifrico;Limpieza Total;P00260;2852,00
+PER-0261;Shampoo Sedal Ceramidas 340 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002618;5890,00;shampu;Limpieza Total;P00261;3844,00
+PER-0262;Shampoo Sedal Rizos 340 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002625;5890,00;shampu;Limpieza Total;P00262;3844,00
+PER-0263;Shampoo Sedal Liso Perfecto 340 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002632;5890,00;shampu;Limpieza Total;P00263;3844,00
+PER-0264;Shampoo Sedal Ceramidas 650 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002649;7952,00;shampu;Limpieza Total;P00264;3844,00
+PER-0265;Shampoo Sedal Rizos 650 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002656;7952,00;shampu;Limpieza Total;P00265;3844,00
+PER-0266;Shampoo Sedal Liso Perfecto 650 ml Pack x 2;;Perfumería;Sedal;unidad;no;;21;7790000002663;7952,00;shampu;Limpieza Total;P00266;3844,00
+PER-0267;Papel Higiénico Elite Doble Hoja 4 rollos Pack x 2;;Perfumería;Elite;unidad;no;;21;7790000002670;5510,00;papel higienico;Limpieza Total;P00267;3596,00
+PER-0268;Papel Higiénico Elite Hoja Simple 4 rollos Pack x 2;;Perfumería;Elite;unidad;no;;21;7790000002687;5510,00;papel higienico;Limpieza Total;P00268;3596,00
+PER-0269;Papel Higiénico Elite Doble Hoja 12 rollos Pack x 2;;Perfumería;Elite;unidad;no;;21;7790000002694;7439,00;papel higienico;Limpieza Total;P00269;3596,00
+PER-0270;Papel Higiénico Elite Hoja Simple 12 rollos Pack x 2;;Perfumería;Elite;unidad;no;;21;7790000002700;7439,00;papel higienico;Limpieza Total;P00270;3596,00
+BEB-0271;Fernet Branca 450 ml Pack x 3;;Bebidas;Branca;unidad;no;;21;7790000002717;26534,00;fernet|ferne;Distribuidora Sur;P00271;18228,00
+BEB-0272;Fernet Branca 750 ml Pack x 3;;Bebidas;Branca;unidad;no;;21;7790000002724;35820,00;fernet|ferne;Distribuidora Sur;P00272;18228,00
+BEB-0273;Fernet Branca 1 l Pack x 3;;Bebidas;Branca;unidad;no;;21;7790000002731;45107,00;fernet|ferne;Distribuidora Sur;P00273;18228,00
+BEB-0274;Gaseosa Coca-Cola Original 500 ml Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002748;6769,00;coca|coca cola;Distribuidora Sur;P00274;4650,00
+BEB-0275;Gaseosa Coca-Cola Sin Azúcar 500 ml Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002755;6769,00;coca|coca cola;Distribuidora Sur;P00275;4650,00
+BEB-0276;Gaseosa Coca-Cola Light 500 ml Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002762;6769,00;coca|coca cola;Distribuidora Sur;P00276;4650,00
+BEB-0277;Gaseosa Coca-Cola Original 1,5 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002779;9138,00;coca|coca cola;Distribuidora Sur;P00277;4650,00
+BEB-0278;Gaseosa Coca-Cola Sin Azúcar 1,5 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002786;9138,00;coca|coca cola;Distribuidora Sur;P00278;4650,00
+BEB-0279;Gaseosa Coca-Cola Light 1,5 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002793;9138,00;coca|coca cola;Distribuidora Sur;P00279;4650,00
+BEB-0280;Gaseosa Coca-Cola Original 2,25 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002809;11507,00;coca|coca cola;Distribuidora Sur;P00280;4650,00
+BEB-0281;Gaseosa Coca-Cola Sin Azúcar 2,25 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002816;11507,00;coca|coca cola;Distribuidora Sur;P00281;4650,00
+BEB-0282;Gaseosa Coca-Cola Light 2,25 l Pack x 3;;Bebidas;Coca-Cola;unidad;no;;21;7790000002823;11507,00;coca|coca cola;Distribuidora Sur;P00282;4650,00

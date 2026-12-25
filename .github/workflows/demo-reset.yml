@@ -1,0 +1,30 @@
+name: Reinicio de la demo
+
+# Todos los días a las 6 (hora argentina): la branch `demo` de Neon vuelve a la base limpia (`main`:
+# catálogo, stock inicial y usuarios de la demo). Borra pedidos, clientes y conversaciones del día.
+on:
+  schedule:
+    - cron: '0 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: Reset de la branch demo desde main
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+        run: npx --yes neonctl@2 branches reset demo --parent --project-id "$NEON_PROJECT_ID"

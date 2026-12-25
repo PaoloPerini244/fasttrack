@@ -1,0 +1,47 @@
+{
+  "name": "@fasttrack/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "predev": "tsx src/db/check-pending.ts",
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "worker": "tsx src/worker.ts",
+    "worker:dev": "tsx watch src/worker.ts",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:seed": "tsx src/scripts/seed.ts",
+    "reports:sample": "tsx src/scripts/reportes-ejemplo.ts",
+    "jobs:run": "tsx src/scripts/correr-trabajos.ts",
+    "catalog:sample": "tsx src/scripts/generar-catalogo-ejemplo.ts",
+    "demo:stock": "tsx src/scripts/stock-demo.ts",
+    "demo:invite": "tsx src/scripts/demo-invite.ts",
+    "mail:test": "tsx src/scripts/mail-test.ts"
+  },
+  "dependencies": {
+    "@fasttrack/shared": "workspace:*",
+    "@modelcontextprotocol/express": "^2.0.2",
+    "@modelcontextprotocol/node": "^2.1.2",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server-legacy": "^2.4.0",
+    "@node-rs/argon2": "^2.2.2",
+    "express": "^5.3.0",
+    "kysely": "^0.29.9",
+    "pg": "^8.23.1",
+    "pg-boss": "^12.41.0",
+    "pino": "^10.4.0",
+    "pino-http": "^11.0.0",
+    "tsx": "^4.23.15",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
+    "@types/supertest": "^7.2.1",
+    "pino-pretty": "^13.2.0",
+    "supertest": "^7.3.2"
+  }
+}
